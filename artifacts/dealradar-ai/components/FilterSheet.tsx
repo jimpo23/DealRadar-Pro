@@ -62,19 +62,20 @@ export default function FilterSheet({ visible, onClose }: Props) {
 
   function reset() {
     const def: Filters = {
-      distance: 250,
+      distance: 500,
       minPrice: 0,
-      maxPrice: 100000,
-      maxMileage: 200000,
+      maxPrice: 500000,
+      maxMileage: 300000,
       titleStatus: [],
       sellerType: [],
       dealLabels: [],
-      sortBy: "price",
+      vehicleCategories: [],
+      sortBy: "dealScore",
     };
     setDraft(def);
   }
 
-  function toggleArr(key: "titleStatus" | "sellerType" | "dealLabels", val: string) {
+  function toggleArr(key: "titleStatus" | "sellerType" | "dealLabels" | "vehicleCategories", val: string) {
     setDraft((d) => {
       const arr = d[key] as string[];
       return {
@@ -146,6 +147,34 @@ export default function FilterSheet({ visible, onClose }: Props) {
                   colors={colors}
                 />
               ))}
+            </View>
+          </Section>
+
+          <Section label="Vehicle Category" colors={colors}>
+            <View style={styles.chipRow}>
+              {(["Economy", "Sports", "Luxury", "Exotic"] as const).map((cat) => {
+                const catColors: Record<string, string> = {
+                  Economy: "#00E676", Sports: "#F5C518", Luxury: "#00CFFF", Exotic: "#FF9500",
+                };
+                const isActive = (draft.vehicleCategories as string[]).includes(cat);
+                return (
+                  <TouchableOpacity
+                    key={cat}
+                    onPress={() => toggleArr("vehicleCategories", cat)}
+                    style={[
+                      styles.chip,
+                      {
+                        backgroundColor: isActive ? catColors[cat] + "22" : colors.muted,
+                        borderColor: isActive ? catColors[cat] : colors.border,
+                      },
+                    ]}
+                  >
+                    <Text style={[styles.chipText, { color: isActive ? catColors[cat] : colors.mutedForeground }]}>
+                      {cat}
+                    </Text>
+                  </TouchableOpacity>
+                );
+              })}
             </View>
           </Section>
 

@@ -1,13 +1,16 @@
 import { Feather, MaterialCommunityIcons } from "@expo/vector-icons";
 import * as Clipboard from "expo-clipboard";
 import * as Haptics from "expo-haptics";
-import React, { useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import {
+  ActivityIndicator,
   FlatList,
+  KeyboardAvoidingView,
   Platform,
   ScrollView,
   StyleSheet,
   Text,
+  TextInput,
   TouchableOpacity,
   View,
 } from "react-native";
@@ -16,6 +19,14 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import DealScoreBadge from "@/components/DealScoreBadge";
 import { Car, formatMileage, formatPrice, getDealColor, getScoreColor, useCars } from "@/context/CarContext";
 import { useColors } from "@/hooks/useColors";
+import {
+  ChatMessage,
+  QUICK_PROMPTS,
+  generateResponse,
+  parseQuery,
+} from "@/utils/aiChat";
+
+// ─── Negotiation Helpers ───────────────────────────────────────────────────
 
 function generateNegotiationPackage(car: Car) {
   let offerMultiplier = 0.97;
@@ -47,7 +58,6 @@ I'm serious about purchasing and can move quickly. Please let me know if this wo
 }
 
 function ScoreRow({ label, score, colors }: { label: string; score: number; colors: any }) {
-  const pct = score / 100;
   const color = getScoreColor(score);
   return (
     <View style={{ marginBottom: 10 }}>
@@ -55,24 +65,204 @@ function ScoreRow({ label, score, colors }: { label: string; score: number; colo
         <Text style={{ color: colors.mutedForeground, fontSize: 12, fontFamily: "Inter_400Regular" }}>{label}</Text>
         <Text style={{ color, fontSize: 12, fontFamily: "Inter_700Bold" }}>{score}/100</Text>
       </View>
-      <View style={[{ height: 4, borderRadius: 2, backgroundColor: colors.muted }]}>
+      <View style={{ height: 4, borderRadius: 2, backgroundColor: colors.muted }}>
         <View style={{ width: `${score}%`, height: 4, borderRadius: 2, backgroundColor: color }} />
       </View>
     </View>
   );
 }
 
+// ─── Chat Car Card ──────────────────────────────────────────────────────────
+
+function ChatCarCard({ car, colors }: { car: Car; colors: any }) {
+  const savings = car.marketValue - car.price;
+  const catColors: Record<string, string> = {
+    Economy: "#00E676", Luxury: "#00CFFF", Sports: "#F5C518", Exotic: "#FF9500",
+  };
+  const catColor = catColors[car.vehicleCategory] ?? colors.primary;
+  return (
+    <View style={[chatCardStyles.card, { backgroundColor: colors.background, borderColor: colors.border }]}>
+      <View style={chatCardStyles.topRow}>
+        <View style={{ flex: 1 }}>
+          <Text style={[chatCardStyles.name, { color: colors.foreground }]} numberOfLines={1}>
+            {car.year} {car.make} {car.model} {car.trim}
+          </Text>
+          <View style={chatCardStyles.badges}>
+            <View style={[chatCardStyles.catBadge, { backgroundColor: catColor + "20" }]}>
+              <Text style={[chatCardStyles.catText, { color: catColor }]}>{car.vehicleCategory}</Text>
+            </View>
+            {car.verified && (
+              <View style={[chatCardStyles.catBadge, { backgroundColor: "#00CFFF18" }]}>
+                <MaterialCommunityIcons name="shield-check" size={9} color="#00CFFF" />
+                <Text style={[chatCardStyles.catText, { color: "#00CFFF" }]}>Verified</Text>
+              </View>
+            )}
+          </View>
+        </View>
+        <DealScoreBadge score={car.dealScore} size="sm" />
+      </View>
+      <View style={chatCardStyles.bottomRow}>
+        <Text style={[chatCardStyles.price, { color: colors.primary }]}>{formatPrice(car.price)}</Text>
+        {savings > 0 && (
+          <Text style={[chatCardStyles.savings, { color: "#00E676" }]}>↓ {formatPrice(savings)} below market</Text>
+        )}
+        <Text style={[chatCardStyles.meta, { color: colors.mutedForeground }]}>
+          {formatMileage(car.mileage)} · {car.city}, {car.state}
+        </Text>
+      </View>
+    </View>
+  );
+}
+
+const chatCardStyles = StyleSheet.create({
+  card: { borderRadius: 12, borderWidth: 1, padding: 12, marginBottom: 6 },
+  topRow: { flexDirection: "row", alignItems: "flex-start", gap: 8, marginBottom: 8 },
+  name: { fontSize: 13, fontFamily: "Inter_700Bold", marginBottom: 4 },
+  badges: { flexDirection: "row", gap: 4, flexWrap: "wrap" },
+  catBadge: { flexDirection: "row", alignItems: "center", gap: 3, paddingHorizontal: 6, paddingVertical: 2, borderRadius: 10 },
+  catText: { fontSize: 9, fontFamily: "Inter_700Bold" },
+  bottomRow: { gap: 2 },
+  price: { fontSize: 15, fontFamily: "Inter_700Bold" },
+  savings: { fontSize: 10, fontFamily: "Inter_600SemiBold" },
+  meta: { fontSize: 10, fontFamily: "Inter_400Regular" },
+});
+
+// ─── Chat bubble ────────────────────────────────────────────────────────────
+
+function MessageBubble({ msg, colors }: { msg: ChatMessage; colors: any }) {
+  const isUser = msg.role === "user";
+  return (
+    <View style={[bubbleStyles.row, isUser && bubbleStyles.rowUser]}>
+      {!isUser && (
+        <View style={[bubbleStyles.avatar, { backgroundColor: colors.primary + "20" }]}>
+          <MaterialCommunityIcons name="robot-outline" size={16} color={colors.primary} />
+        </View>
+      )}
+      <View style={[bubbleStyles.wrap, { maxWidth: isUser ? "78%" : "90%" }]}>
+        <View
+          style={[
+            bubbleStyles.bubble,
+            {
+              backgroundColor: isUser ? colors.primary : colors.card,
+              borderColor: isUser ? colors.primary : colors.border,
+            },
+          ]}
+        >
+          <Text style={[bubbleStyles.text, { color: isUser ? colors.primaryForeground : colors.foreground }]}>
+            {msg.text}
+          </Text>
+        </View>
+        {msg.cars && msg.cars.length > 0 && (
+          <View style={bubbleStyles.carList}>
+            {msg.cars.map((car) => (
+              <ChatCarCard key={car.id} car={car} colors={colors} />
+            ))}
+          </View>
+        )}
+        {msg.suggestions && msg.suggestions.length > 0 && (
+          <View style={bubbleStyles.suggestions}>
+            {msg.suggestions.map((s, i) => (
+              <View key={i} style={[bubbleStyles.suggestionChip, { backgroundColor: colors.muted, borderColor: colors.border }]}>
+                <Text style={[bubbleStyles.suggestionText, { color: colors.mutedForeground }]}>{s}</Text>
+              </View>
+            ))}
+          </View>
+        )}
+      </View>
+    </View>
+  );
+}
+
+const bubbleStyles = StyleSheet.create({
+  row: { flexDirection: "row", alignItems: "flex-start", gap: 8, marginBottom: 16 },
+  rowUser: { flexDirection: "row-reverse" },
+  avatar: { width: 30, height: 30, borderRadius: 10, alignItems: "center", justifyContent: "center", marginTop: 2 },
+  wrap: { gap: 6 },
+  bubble: { borderRadius: 16, borderWidth: 1, padding: 12 },
+  text: { fontSize: 13, fontFamily: "Inter_400Regular", lineHeight: 20 },
+  carList: { gap: 4 },
+  suggestions: { flexDirection: "row", flexWrap: "wrap", gap: 6 },
+  suggestionChip: { paddingHorizontal: 10, paddingVertical: 5, borderRadius: 16, borderWidth: 1 },
+  suggestionText: { fontSize: 11, fontFamily: "Inter_400Regular" },
+});
+
+// ─── Main Screen ────────────────────────────────────────────────────────────
+
 export default function AIScreen() {
   const colors = useColors();
   const insets = useSafeAreaInsets();
   const { allCars } = useCars();
+  const [mode, setMode] = useState<"chat" | "negotiate">("chat");
+
+  // Chat state
+  const [messages, setMessages] = useState<ChatMessage[]>([]);
+  const [input, setInput] = useState("");
+  const [thinking, setThinking] = useState(false);
+  const scrollRef = useRef<ScrollView>(null);
+
+  // Negotiate state
   const [selected, setSelected] = useState<Car | null>(null);
   const [copied, setCopied] = useState(false);
 
   const topPad = Platform.OS === "web" ? 67 : insets.top;
-  const botPad = Platform.OS === "web" ? 34 : 0;
+  const botPad = Platform.OS === "web" ? 34 : insets.bottom;
 
   const pkg = selected ? generateNegotiationPackage(selected) : null;
+
+  useEffect(() => {
+    if (messages.length === 0) {
+      const welcome: ChatMessage = {
+        id: "welcome",
+        role: "assistant",
+        text: "Hi! I'm your AI car assistant. I can help you find any vehicle — Corvettes, Porsches, Teslas, exotic supercars, reliable daily drivers, or anything in between.\n\nAsk me anything: \"Find me a cheap Corvette\", \"Best car under $25k\", \"Lambo maintenance cost\", or \"Help me negotiate.\"",
+        suggestions: QUICK_PROMPTS.slice(0, 3),
+        timestamp: new Date(),
+      };
+      setMessages([welcome]);
+    }
+  }, []);
+
+  async function sendMessage(text: string) {
+    if (!text.trim() || thinking) return;
+
+    const userMsg: ChatMessage = {
+      id: Date.now().toString(),
+      role: "user",
+      text: text.trim(),
+      timestamp: new Date(),
+    };
+
+    setMessages((prev) => [...prev, userMsg]);
+    setInput("");
+    setThinking(true);
+
+    setTimeout(() => {
+      scrollRef.current?.scrollToEnd({ animated: true });
+    }, 100);
+
+    // Simulate AI thinking (600–1500ms)
+    const delay = 600 + Math.random() * 900;
+    await new Promise((r) => setTimeout(r, delay));
+
+    const parsed = parseQuery(text);
+    const result = generateResponse(parsed, allCars);
+
+    const aiMsg: ChatMessage = {
+      id: (Date.now() + 1).toString(),
+      role: "assistant",
+      text: result.text,
+      cars: result.cars,
+      suggestions: result.suggestions,
+      timestamp: new Date(),
+    };
+
+    setMessages((prev) => [...prev, aiMsg]);
+    setThinking(false);
+
+    setTimeout(() => {
+      scrollRef.current?.scrollToEnd({ animated: true });
+    }, 200);
+  }
 
   async function handleCopy() {
     if (!pkg) return;
@@ -84,145 +274,263 @@ export default function AIScreen() {
 
   return (
     <View style={[styles.container, { backgroundColor: colors.background }]}>
+      {/* Header */}
       <View style={[styles.header, { paddingTop: topPad + 12, borderBottomColor: colors.border }]}>
         <View style={styles.titleRow}>
           <MaterialCommunityIcons name="robot-outline" size={22} color={colors.primary} />
           <Text style={[styles.title, { color: colors.foreground }]}>
-            AI Negotiation <Text style={{ color: colors.primary }}>Assistant</Text>
+            AI <Text style={{ color: colors.primary }}>Assistant</Text>
           </Text>
         </View>
-        <Text style={[styles.subtitle, { color: colors.mutedForeground }]}>
-          Select a car to get your personalized deal strategy
-        </Text>
+        {/* Mode toggle */}
+        <View style={[styles.modeRow, { backgroundColor: colors.muted }]}>
+          <TouchableOpacity
+            onPress={() => setMode("chat")}
+            style={[styles.modeTab, mode === "chat" && { backgroundColor: colors.card }]}
+          >
+            <Feather name="message-circle" size={13} color={mode === "chat" ? colors.primary : colors.mutedForeground} />
+            <Text style={[styles.modeText, { color: mode === "chat" ? colors.foreground : colors.mutedForeground }]}>
+              AI Chat
+            </Text>
+          </TouchableOpacity>
+          <TouchableOpacity
+            onPress={() => setMode("negotiate")}
+            style={[styles.modeTab, mode === "negotiate" && { backgroundColor: colors.card }]}
+          >
+            <Feather name="trending-down" size={13} color={mode === "negotiate" ? colors.primary : colors.mutedForeground} />
+            <Text style={[styles.modeText, { color: mode === "negotiate" ? colors.foreground : colors.mutedForeground }]}>
+              Negotiate
+            </Text>
+          </TouchableOpacity>
+        </View>
       </View>
 
-      {!selected ? (
-        <FlatList
-          data={allCars}
-          keyExtractor={(c) => c.id}
-          contentContainerStyle={[styles.carList, { paddingBottom: botPad + 100 }]}
-          renderItem={({ item }) => (
-            <TouchableOpacity
-              onPress={() => setSelected(item)}
-              style={[styles.carPickerCard, { backgroundColor: colors.card, borderColor: colors.border }]}
-            >
-              <View style={{ flex: 1 }}>
-                <Text style={[styles.carPickerName, { color: colors.foreground }]}>
-                  {item.year} {item.make} {item.model} {item.trim}
-                </Text>
-                <Text style={[styles.carPickerSub, { color: colors.mutedForeground }]}>
-                  {formatPrice(item.price)} · {formatMileage(item.mileage)} · {item.city}, {item.state}
-                </Text>
-                <View style={[styles.dealLabelBadge, { backgroundColor: getDealColor(item.dealLabel) + "20" }]}>
-                  <Text style={[styles.dealLabelText, { color: getDealColor(item.dealLabel) }]}>{item.dealLabel}</Text>
+      {/* ─── CHAT MODE ───────────────────────────────────────────────────────── */}
+      {mode === "chat" && (
+        <KeyboardAvoidingView
+          style={{ flex: 1 }}
+          behavior={Platform.OS === "ios" ? "padding" : undefined}
+          keyboardVerticalOffset={0}
+        >
+          <ScrollView
+            ref={scrollRef}
+            style={{ flex: 1 }}
+            contentContainerStyle={[styles.chatContent, { paddingBottom: botPad + 20 }]}
+            showsVerticalScrollIndicator={false}
+          >
+            {messages.map((msg) => (
+              <MessageBubble key={msg.id} msg={msg} colors={colors} />
+            ))}
+
+            {thinking && (
+              <View style={[bubbleStyles.row]}>
+                <View style={[bubbleStyles.avatar, { backgroundColor: colors.primary + "20" }]}>
+                  <MaterialCommunityIcons name="robot-outline" size={16} color={colors.primary} />
+                </View>
+                <View style={[styles.thinkingBubble, { backgroundColor: colors.card, borderColor: colors.border }]}>
+                  <ActivityIndicator size="small" color={colors.primary} />
+                  <Text style={[styles.thinkingText, { color: colors.mutedForeground }]}>Analyzing listings...</Text>
                 </View>
               </View>
-              <View style={styles.carPickerRight}>
-                <DealScoreBadge score={item.dealScore} size="sm" />
-                <Feather name="chevron-right" size={16} color={colors.mutedForeground} />
-              </View>
-            </TouchableOpacity>
+            )}
+          </ScrollView>
+
+          {/* Quick prompts (shown when empty) */}
+          {messages.length <= 1 && !thinking && (
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              contentContainerStyle={styles.quickPrompts}
+            >
+              {QUICK_PROMPTS.map((p, i) => (
+                <TouchableOpacity
+                  key={i}
+                  onPress={() => sendMessage(p)}
+                  style={[styles.quickPrompt, { backgroundColor: colors.muted, borderColor: colors.border }]}
+                >
+                  <Feather name="zap" size={10} color={colors.primary} />
+                  <Text style={[styles.quickPromptText, { color: colors.foreground }]}>{p}</Text>
+                </TouchableOpacity>
+              ))}
+            </ScrollView>
           )}
-        />
-      ) : (
-        <ScrollView contentContainerStyle={[styles.analysisContent, { paddingBottom: botPad + 100 }]}>
-          {/* Back + car name */}
-          <TouchableOpacity onPress={() => setSelected(null)} style={styles.backBtn}>
-            <Feather name="arrow-left" size={16} color={colors.primary} />
-            <Text style={[styles.backText, { color: colors.primary }]}>Change car</Text>
-          </TouchableOpacity>
 
-          <Text style={[styles.analysisCarName, { color: colors.foreground }]}>
-            {selected.year} {selected.make} {selected.model} {selected.trim}
-          </Text>
-          <Text style={[styles.analysisCity, { color: colors.mutedForeground }]}>
-            {selected.dealerName} · {selected.city}, {selected.state}
-          </Text>
-
-          {/* Deal Score */}
-          <View style={[styles.section, { backgroundColor: colors.card, borderColor: colors.border }]}>
-            <View style={styles.sectionHeader}>
-              <Text style={[styles.sectionTitle, { color: colors.foreground }]}>AI Deal Score</Text>
-              <DealScoreBadge score={selected.dealScore} size="md" />
-            </View>
-            <View style={[styles.labelRow, { backgroundColor: getDealColor(selected.dealLabel) + "18" }]}>
-              <Text style={[styles.labelBig, { color: getDealColor(selected.dealLabel) }]}>{selected.dealLabel}</Text>
-            </View>
-            <ScoreRow label="Price vs Market" score={Math.max(0, 100 - Math.round(((selected.price - selected.marketValue) / selected.marketValue) * 100))} colors={colors} />
-            <ScoreRow label="Mileage Score" score={Math.max(0, 100 - Math.round((selected.mileage / 2000)))} colors={colors} />
-            <ScoreRow label="History Score" score={selected.accidents === 0 ? (selected.titleStatus === "Clean" ? 100 : 40) : Math.max(0, 70 - selected.accidents * 25)} colors={colors} />
-            {selected.dealerRating > 0 && <ScoreRow label="Dealer Trust" score={Math.round(selected.dealerRating * 20)} colors={colors} />}
+          {/* Input bar */}
+          <View style={[styles.inputBar, { backgroundColor: colors.card, borderTopColor: colors.border, paddingBottom: botPad + 8 }]}>
+            <TextInput
+              value={input}
+              onChangeText={setInput}
+              placeholder="Ask about any car, brand, or budget..."
+              placeholderTextColor={colors.mutedForeground}
+              style={[styles.input, { backgroundColor: colors.muted, color: colors.foreground, borderColor: colors.border }]}
+              multiline
+              returnKeyType="send"
+              onSubmitEditing={() => sendMessage(input)}
+            />
+            <TouchableOpacity
+              onPress={() => sendMessage(input)}
+              disabled={!input.trim() || thinking}
+              style={[
+                styles.sendBtn,
+                { backgroundColor: input.trim() && !thinking ? colors.primary : colors.muted },
+              ]}
+            >
+              <Feather
+                name="send"
+                size={16}
+                color={input.trim() && !thinking ? colors.primaryForeground : colors.mutedForeground}
+              />
+            </TouchableOpacity>
           </View>
+        </KeyboardAvoidingView>
+      )}
 
-          {/* Market Analysis */}
-          <View style={[styles.section, { backgroundColor: colors.card, borderColor: colors.border }]}>
-            <Text style={[styles.sectionTitle, { color: colors.foreground }]}>Market Analysis</Text>
-            <View style={styles.marketRow}>
-              <View style={styles.marketItem}>
-                <Text style={[styles.marketLabel, { color: colors.mutedForeground }]}>Listed Price</Text>
-                <Text style={[styles.marketValue, { color: colors.foreground }]}>{formatPrice(selected.price)}</Text>
-              </View>
-              <Feather name="arrow-right" size={16} color={colors.mutedForeground} />
-              <View style={styles.marketItem}>
-                <Text style={[styles.marketLabel, { color: colors.mutedForeground }]}>Market Value</Text>
-                <Text style={[styles.marketValue, { color: colors.foreground }]}>{formatPrice(selected.marketValue)}</Text>
-              </View>
-              <View style={styles.marketItem}>
-                <Text style={[styles.marketLabel, { color: colors.mutedForeground }]}>Difference</Text>
-                <Text style={[styles.marketValue, { color: pkg!.overpriced ? "#FF3B5C" : "#00E676" }]}>
-                  {pkg!.overpriced ? "+" : "-"}{formatPrice(Math.abs(pkg!.marketDiff))}
+      {/* ─── NEGOTIATE MODE ──────────────────────────────────────────────────── */}
+      {mode === "negotiate" && (
+        <>
+          {!selected ? (
+            <FlatList
+              data={allCars}
+              keyExtractor={(c) => c.id}
+              contentContainerStyle={[styles.carList, { paddingBottom: botPad + 100 }]}
+              ListHeaderComponent={
+                <Text style={[styles.negSubtitle, { color: colors.mutedForeground }]}>
+                  Select any vehicle to get your personalized deal strategy, suggested offer, and a ready-to-send message.
                 </Text>
-              </View>
-            </View>
-            <View style={[styles.daysRow, { backgroundColor: colors.muted }]}>
-              <MaterialCommunityIcons name="clock-outline" size={14} color={colors.mutedForeground} />
-              <Text style={[styles.daysText, { color: colors.mutedForeground }]}>
-                {" "}Listed for {selected.daysListed} days{selected.daysListed > 30 ? " — seller may be motivated to deal" : ""}
-              </Text>
-            </View>
-          </View>
-
-          {/* Negotiation Strategy */}
-          <View style={[styles.section, { backgroundColor: colors.card, borderColor: colors.border }]}>
-            <Text style={[styles.sectionTitle, { color: colors.foreground }]}>Negotiation Strategy</Text>
-            <View style={styles.offerRow}>
-              <View style={[styles.offerBox, { backgroundColor: colors.primary + "18" }]}>
-                <Text style={[styles.offerLabel, { color: colors.primary }]}>Suggested Offer</Text>
-                <Text style={[styles.offerAmount, { color: colors.primary }]}>{formatPrice(pkg!.suggestedOffer)}</Text>
-                <Text style={[styles.offerSavings, { color: colors.mutedForeground }]}>Save {formatPrice(pkg!.savings)}</Text>
-              </View>
-              <View style={[styles.offerBox, { backgroundColor: "#FF3B5C18" }]}>
-                <Text style={[styles.offerLabel, { color: "#FF3B5C" }]}>Walk Away At</Text>
-                <Text style={[styles.offerAmount, { color: "#FF3B5C" }]}>{formatPrice(pkg!.walkAway)}</Text>
-                <Text style={[styles.offerSavings, { color: colors.mutedForeground }]}>Your floor</Text>
-              </View>
-            </View>
-
-            <Text style={[styles.talkTitle, { color: colors.foreground }]}>Talking Points</Text>
-            {pkg!.talkingPoints.map((point, i) => (
-              <View key={i} style={styles.talkPoint}>
-                <View style={[styles.talkDot, { backgroundColor: colors.primary }]} />
-                <Text style={[styles.talkText, { color: colors.mutedForeground }]}>{point}</Text>
-              </View>
-            ))}
-          </View>
-
-          {/* Message template */}
-          <View style={[styles.section, { backgroundColor: colors.card, borderColor: colors.border }]}>
-            <View style={styles.msgHeader}>
-              <Text style={[styles.sectionTitle, { color: colors.foreground }]}>Message to Dealer</Text>
-              <TouchableOpacity onPress={handleCopy} style={[styles.copyBtn, { backgroundColor: copied ? "#00E67622" : colors.primary + "22" }]}>
-                <Feather name={copied ? "check" : "copy"} size={14} color={copied ? "#00E676" : colors.primary} />
-                <Text style={[styles.copyText, { color: copied ? "#00E676" : colors.primary }]}>
-                  {" "}{copied ? "Copied!" : "Copy"}
-                </Text>
+              }
+              renderItem={({ item }) => {
+                const catColors: Record<string, string> = {
+                  Economy: "#00E676", Luxury: "#00CFFF", Sports: "#F5C518", Exotic: "#FF9500",
+                };
+                const catColor = catColors[item.vehicleCategory] ?? colors.primary;
+                return (
+                  <TouchableOpacity
+                    onPress={() => setSelected(item)}
+                    style={[styles.carPickerCard, { backgroundColor: colors.card, borderColor: colors.border }]}
+                  >
+                    <View style={{ flex: 1 }}>
+                      <Text style={[styles.carPickerName, { color: colors.foreground }]}>
+                        {item.year} {item.make} {item.model} {item.trim}
+                      </Text>
+                      <Text style={[styles.carPickerSub, { color: colors.mutedForeground }]}>
+                        {formatPrice(item.price)} · {formatMileage(item.mileage)} · {item.city}, {item.state}
+                      </Text>
+                      <View style={{ flexDirection: "row", gap: 6, marginTop: 6 }}>
+                        <View style={[styles.dealLabelBadge, { backgroundColor: getDealColor(item.dealLabel) + "20" }]}>
+                          <Text style={[styles.dealLabelText, { color: getDealColor(item.dealLabel) }]}>{item.dealLabel}</Text>
+                        </View>
+                        <View style={[styles.dealLabelBadge, { backgroundColor: catColor + "20" }]}>
+                          <Text style={[styles.dealLabelText, { color: catColor }]}>{item.vehicleCategory}</Text>
+                        </View>
+                      </View>
+                    </View>
+                    <View style={styles.carPickerRight}>
+                      <DealScoreBadge score={item.dealScore} size="sm" />
+                      <Feather name="chevron-right" size={16} color={colors.mutedForeground} />
+                    </View>
+                  </TouchableOpacity>
+                );
+              }}
+            />
+          ) : (
+            <ScrollView contentContainerStyle={[styles.analysisContent, { paddingBottom: botPad + 100 }]}>
+              <TouchableOpacity onPress={() => setSelected(null)} style={styles.backBtn}>
+                <Feather name="arrow-left" size={16} color={colors.primary} />
+                <Text style={[styles.backText, { color: colors.primary }]}>Change car</Text>
               </TouchableOpacity>
-            </View>
-            <View style={[styles.msgBox, { backgroundColor: colors.muted }]}>
-              <Text style={[styles.msgText, { color: colors.foreground }]}>{pkg!.message}</Text>
-            </View>
-          </View>
-        </ScrollView>
+
+              <Text style={[styles.analysisCarName, { color: colors.foreground }]}>
+                {selected.year} {selected.make} {selected.model} {selected.trim}
+              </Text>
+              <Text style={[styles.analysisCity, { color: colors.mutedForeground }]}>
+                {selected.dealerName} · {selected.city}, {selected.state}
+              </Text>
+
+              {/* Deal Score */}
+              <View style={[styles.section, { backgroundColor: colors.card, borderColor: colors.border }]}>
+                <View style={styles.sectionHeader}>
+                  <Text style={[styles.sectionTitle, { color: colors.foreground }]}>AI Deal Score</Text>
+                  <DealScoreBadge score={selected.dealScore} size="md" />
+                </View>
+                <View style={[styles.labelRow, { backgroundColor: getDealColor(selected.dealLabel) + "18" }]}>
+                  <Text style={[styles.labelBig, { color: getDealColor(selected.dealLabel) }]}>{selected.dealLabel}</Text>
+                </View>
+                <ScoreRow label="Price vs Market" score={Math.max(0, 100 - Math.round(((selected.price - selected.marketValue) / selected.marketValue) * 100))} colors={colors} />
+                <ScoreRow label="Mileage Score" score={Math.max(0, 100 - Math.round((selected.mileage / 2000)))} colors={colors} />
+                <ScoreRow label="History Score" score={selected.accidents === 0 ? (selected.titleStatus === "Clean" ? 100 : 40) : Math.max(0, 70 - selected.accidents * 25)} colors={colors} />
+                {selected.dealerRating > 0 && <ScoreRow label="Dealer Trust" score={Math.round(selected.dealerRating * 20)} colors={colors} />}
+              </View>
+
+              {/* Market Analysis */}
+              <View style={[styles.section, { backgroundColor: colors.card, borderColor: colors.border }]}>
+                <Text style={[styles.sectionTitle, { color: colors.foreground }]}>Market Analysis</Text>
+                <View style={styles.marketRow}>
+                  <View style={styles.marketItem}>
+                    <Text style={[styles.marketLabel, { color: colors.mutedForeground }]}>Listed Price</Text>
+                    <Text style={[styles.marketValue, { color: colors.foreground }]}>{formatPrice(selected.price)}</Text>
+                  </View>
+                  <Feather name="arrow-right" size={16} color={colors.mutedForeground} />
+                  <View style={styles.marketItem}>
+                    <Text style={[styles.marketLabel, { color: colors.mutedForeground }]}>Market Value</Text>
+                    <Text style={[styles.marketValue, { color: colors.foreground }]}>{formatPrice(selected.marketValue)}</Text>
+                  </View>
+                  <View style={styles.marketItem}>
+                    <Text style={[styles.marketLabel, { color: colors.mutedForeground }]}>Difference</Text>
+                    <Text style={[styles.marketValue, { color: pkg!.overpriced ? "#FF3B5C" : "#00E676" }]}>
+                      {pkg!.overpriced ? "+" : "-"}{formatPrice(Math.abs(pkg!.marketDiff))}
+                    </Text>
+                  </View>
+                </View>
+                <View style={[styles.daysRow, { backgroundColor: colors.muted }]}>
+                  <MaterialCommunityIcons name="clock-outline" size={14} color={colors.mutedForeground} />
+                  <Text style={[styles.daysText, { color: colors.mutedForeground }]}>
+                    {" "}Listed for {selected.daysListed} days{selected.daysListed > 30 ? " — seller may be motivated to deal" : ""}
+                  </Text>
+                </View>
+              </View>
+
+              {/* Negotiation Strategy */}
+              <View style={[styles.section, { backgroundColor: colors.card, borderColor: colors.border }]}>
+                <Text style={[styles.sectionTitle, { color: colors.foreground }]}>Negotiation Strategy</Text>
+                <View style={styles.offerRow}>
+                  <View style={[styles.offerBox, { backgroundColor: colors.primary + "18" }]}>
+                    <Text style={[styles.offerLabel, { color: colors.primary }]}>Suggested Offer</Text>
+                    <Text style={[styles.offerAmount, { color: colors.primary }]}>{formatPrice(pkg!.suggestedOffer)}</Text>
+                    <Text style={[styles.offerSavings, { color: colors.mutedForeground }]}>Save {formatPrice(pkg!.savings)}</Text>
+                  </View>
+                  <View style={[styles.offerBox, { backgroundColor: "#FF3B5C18" }]}>
+                    <Text style={[styles.offerLabel, { color: "#FF3B5C" }]}>Walk Away At</Text>
+                    <Text style={[styles.offerAmount, { color: "#FF3B5C" }]}>{formatPrice(pkg!.walkAway)}</Text>
+                    <Text style={[styles.offerSavings, { color: colors.mutedForeground }]}>Your floor</Text>
+                  </View>
+                </View>
+                <Text style={[styles.talkTitle, { color: colors.foreground }]}>Talking Points</Text>
+                {pkg!.talkingPoints.map((point, i) => (
+                  <View key={i} style={styles.talkPoint}>
+                    <View style={[styles.talkDot, { backgroundColor: colors.primary }]} />
+                    <Text style={[styles.talkText, { color: colors.mutedForeground }]}>{point}</Text>
+                  </View>
+                ))}
+              </View>
+
+              {/* Message template */}
+              <View style={[styles.section, { backgroundColor: colors.card, borderColor: colors.border }]}>
+                <View style={styles.msgHeader}>
+                  <Text style={[styles.sectionTitle, { color: colors.foreground }]}>Message to Dealer</Text>
+                  <TouchableOpacity onPress={handleCopy} style={[styles.copyBtn, { backgroundColor: copied ? "#00E67622" : colors.primary + "22" }]}>
+                    <Feather name={copied ? "check" : "copy"} size={14} color={copied ? "#00E676" : colors.primary} />
+                    <Text style={[styles.copyText, { color: copied ? "#00E676" : colors.primary }]}>
+                      {" "}{copied ? "Copied!" : "Copy"}
+                    </Text>
+                  </TouchableOpacity>
+                </View>
+                <View style={[styles.msgBox, { backgroundColor: colors.muted }]}>
+                  <Text style={[styles.msgText, { color: colors.foreground }]}>{pkg!.message}</Text>
+                </View>
+              </View>
+            </ScrollView>
+          )}
+        </>
       )}
     </View>
   );
@@ -230,22 +538,31 @@ export default function AIScreen() {
 
 const styles = StyleSheet.create({
   container: { flex: 1 },
-  header: { paddingHorizontal: 16, paddingBottom: 14, borderBottomWidth: 1 },
-  titleRow: { flexDirection: "row", alignItems: "center", gap: 8, marginBottom: 4 },
+  header: { paddingHorizontal: 16, paddingBottom: 12, borderBottomWidth: 1 },
+  titleRow: { flexDirection: "row", alignItems: "center", gap: 8, marginBottom: 10 },
   title: { fontSize: 20, fontFamily: "Inter_700Bold" },
-  subtitle: { fontSize: 13, fontFamily: "Inter_400Regular" },
+  modeRow: { flexDirection: "row", borderRadius: 12, padding: 3, gap: 2 },
+  modeTab: { flex: 1, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 6, paddingVertical: 8, borderRadius: 10 },
+  modeText: { fontSize: 13, fontFamily: "Inter_600SemiBold" },
+
+  // Chat
+  chatContent: { padding: 16, paddingBottom: 20 },
+  thinkingBubble: { flexDirection: "row", alignItems: "center", gap: 8, paddingHorizontal: 14, paddingVertical: 10, borderRadius: 16, borderWidth: 1 },
+  thinkingText: { fontSize: 12, fontFamily: "Inter_400Regular" },
+  quickPrompts: { paddingHorizontal: 16, paddingVertical: 10, gap: 8 },
+  quickPrompt: { flexDirection: "row", alignItems: "center", gap: 6, paddingHorizontal: 12, paddingVertical: 8, borderRadius: 20, borderWidth: 1 },
+  quickPromptText: { fontSize: 12, fontFamily: "Inter_400Regular", maxWidth: 200 },
+  inputBar: { flexDirection: "row", gap: 8, paddingHorizontal: 16, paddingTop: 10, borderTopWidth: 1 },
+  input: { flex: 1, borderRadius: 14, borderWidth: 1, paddingHorizontal: 14, paddingVertical: 10, fontSize: 14, fontFamily: "Inter_400Regular", maxHeight: 100 },
+  sendBtn: { width: 44, height: 44, borderRadius: 12, alignItems: "center", justifyContent: "center", alignSelf: "flex-end" },
+
+  // Negotiate
   carList: { padding: 16, gap: 10 },
-  carPickerCard: {
-    flexDirection: "row",
-    alignItems: "center",
-    padding: 14,
-    borderRadius: 14,
-    borderWidth: 1,
-    gap: 12,
-  },
+  negSubtitle: { fontSize: 13, fontFamily: "Inter_400Regular", lineHeight: 19, marginBottom: 12 },
+  carPickerCard: { flexDirection: "row", alignItems: "center", padding: 14, borderRadius: 14, borderWidth: 1, gap: 12 },
   carPickerName: { fontSize: 14, fontFamily: "Inter_700Bold" },
   carPickerSub: { fontSize: 12, fontFamily: "Inter_400Regular", marginTop: 2 },
-  dealLabelBadge: { alignSelf: "flex-start", paddingHorizontal: 8, paddingVertical: 2, borderRadius: 20, marginTop: 6 },
+  dealLabelBadge: { alignSelf: "flex-start", paddingHorizontal: 8, paddingVertical: 2, borderRadius: 20 },
   dealLabelText: { fontSize: 10, fontFamily: "Inter_700Bold" },
   carPickerRight: { alignItems: "center", gap: 8 },
   backBtn: { flexDirection: "row", alignItems: "center", gap: 6, marginBottom: 12 },

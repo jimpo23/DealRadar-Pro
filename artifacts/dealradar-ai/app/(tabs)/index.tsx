@@ -5,6 +5,7 @@ import {
   FlatList,
   Platform,
   Pressable,
+  ScrollView,
   StyleSheet,
   Text,
   TextInput,
@@ -15,10 +16,10 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import CarCard from "@/components/CarCard";
 import FilterSheet from "@/components/FilterSheet";
-import { Filters, formatPrice, getDealColor, useCars } from "@/context/CarContext";
+import { Filters, VehicleCategory, formatPrice, getDealColor, useCars } from "@/context/CarContext";
 import { useColors } from "@/hooks/useColors";
 
-const CITIES = ["Fresno, CA", "San Diego, CA", "Los Angeles, CA", "Sacramento, CA", "Las Vegas, NV"];
+const CITIES = ["Fresno, CA", "San Diego, CA", "Los Angeles, CA", "Sacramento, CA", "Las Vegas, NV", "Nationwide"];
 
 const SORT_LABELS: Record<Filters["sortBy"], string> = {
   price: "Cheapest First",
@@ -27,13 +28,31 @@ const SORT_LABELS: Record<Filters["sortBy"], string> = {
   distance: "Nearest",
 };
 
+const CATEGORIES: { label: string; value: VehicleCategory | "All"; color: string }[] = [
+  { label: "All", value: "All", color: "#00CFFF" },
+  { label: "Economy", value: "Economy", color: "#00E676" },
+  { label: "Sports", value: "Sports", color: "#F5C518" },
+  { label: "Luxury", value: "Luxury", color: "#00CFFF" },
+  { label: "Exotic", value: "Exotic", color: "#FF9500" },
+];
+
 export default function SearchScreen() {
   const colors = useColors();
   const insets = useSafeAreaInsets();
   const router = useRouter();
-  const { filteredCars, searchQuery, setSearchQuery, currentCity, setCurrentCity, filters } = useCars();
+  const { filteredCars, searchQuery, setSearchQuery, currentCity, setCurrentCity, filters, setFilters } = useCars();
   const [showFilters, setShowFilters] = useState(false);
   const [showCities, setShowCities] = useState(false);
+  const [activeCategory, setActiveCategory] = useState<VehicleCategory | "All">("All");
+
+  function handleCategoryPress(cat: VehicleCategory | "All") {
+    setActiveCategory(cat);
+    if (cat === "All") {
+      setFilters({ ...filters, vehicleCategories: [] });
+    } else {
+      setFilters({ ...filters, vehicleCategories: [cat] });
+    }
+  }
 
   const topPad = Platform.OS === "web" ? 67 : insets.top;
   const botPad = Platform.OS === "web" ? 34 : 0;
@@ -104,10 +123,39 @@ export default function SearchScreen() {
           </TouchableOpacity>
         </View>
 
+        {/* Category chips */}
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          contentContainerStyle={styles.categoryRow}
+          style={{ marginBottom: 8, marginHorizontal: -16 }}
+        >
+          {CATEGORIES.map((cat) => {
+            const isActive = activeCategory === cat.value;
+            return (
+              <TouchableOpacity
+                key={cat.value}
+                onPress={() => handleCategoryPress(cat.value)}
+                style={[
+                  styles.categoryChip,
+                  {
+                    backgroundColor: isActive ? cat.color + "22" : colors.muted,
+                    borderColor: isActive ? cat.color : colors.border,
+                  },
+                ]}
+              >
+                <Text style={[styles.categoryChipText, { color: isActive ? cat.color : colors.mutedForeground }]}>
+                  {cat.label}
+                </Text>
+              </TouchableOpacity>
+            );
+          })}
+        </ScrollView>
+
         {/* Sort indicator */}
         <View style={styles.sortRow}>
           <Text style={[styles.resultCount, { color: colors.mutedForeground }]}>
-            {filteredCars.length} cars found
+            {filteredCars.length} {activeCategory !== "All" ? activeCategory.toLowerCase() : ""} cars found
           </Text>
           <TouchableOpacity
             onPress={() => setShowFilters(true)}
@@ -211,6 +259,9 @@ const styles = StyleSheet.create({
     borderBottomWidth: 1,
   },
   cityOptionText: { fontSize: 14, fontFamily: "Inter_500Medium" },
+  categoryRow: { paddingHorizontal: 16, gap: 8 },
+  categoryChip: { paddingHorizontal: 14, paddingVertical: 6, borderRadius: 20, borderWidth: 1 },
+  categoryChipText: { fontSize: 12, fontFamily: "Inter_600SemiBold" },
   searchRow: { flexDirection: "row", gap: 10, marginBottom: 10 },
   searchBar: {
     flex: 1,
