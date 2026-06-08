@@ -1,0 +1,8 @@
+uploads = []
+generated = []
+
+[[outputs]]
+id = "hIqcKbmi9TcRobfjPpFbf"
+uri = "file://DealRadar_Auto_Project_Proposal.md"
+type = "text"
+title = "DealRadar Auto — Project Proposal"
