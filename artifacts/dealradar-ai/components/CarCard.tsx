@@ -178,6 +178,12 @@ export default function CarCard({ car, compact = false }: Props) {
             />
           </View>
 
+          {/* Demo badge */}
+          <View style={[styles.demoBadge, { borderTopColor: colors.border }]}>
+            <Feather name="info" size={9} color={colors.mutedForeground + "80"} />
+            <Text style={[styles.demoText, { color: colors.mutedForeground + "70" }]}>Demo Listing · Sample Data</Text>
+          </View>
+
           {/* Dealer row */}
           <View style={styles.dealerRow}>
             <View style={{ flex: 1 }}>
@@ -330,7 +336,9 @@ const styles = StyleSheet.create({
   carName: { fontSize: 16, fontFamily: "Inter_700Bold" },
   trim: { fontSize: 12, fontFamily: "Inter_400Regular", marginTop: 1 },
   price: { fontSize: 20, fontFamily: "Inter_700Bold", marginLeft: 8 },
-  statsRow: { flexDirection: "row", flexWrap: "wrap", gap: 6, marginBottom: 10 },
+  statsRow: { flexDirection: "row", flexWrap: "wrap", gap: 6, marginBottom: 6 },
+  demoBadge: { flexDirection: "row", alignItems: "center", gap: 4, borderTopWidth: 1, paddingTop: 6, marginBottom: 8 },
+  demoText: { fontSize: 9, fontFamily: "Inter_400Regular" },
   statChip: {
     flexDirection: "row",
     alignItems: "center",

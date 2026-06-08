@@ -70,6 +70,7 @@ export interface Filters {
   sellerType: string[];
   dealLabels: string[];
   vehicleCategories: string[];
+  makeBrand?: string;
   sortBy: "price" | "dealScore" | "mileage" | "distance";
 }
 
@@ -82,6 +83,7 @@ const DEFAULT_FILTERS: Filters = {
   sellerType: [],
   dealLabels: [],
   vehicleCategories: [],
+  makeBrand: undefined,
   sortBy: "dealScore",
 };
 
@@ -787,11 +789,11 @@ export function CarProvider({ children }: { children: React.ReactNode }) {
   const filteredCars = React.useMemo(() => {
     let result = [...ALL_CARS];
 
-    if (searchQuery.trim()) {
-      const q = searchQuery.toLowerCase();
-      result = result.filter(
-        (c) =>
-          `${c.year} ${c.make} ${c.model} ${c.trim} ${c.vehicleCategory}`.toLowerCase().includes(q)
+    const q = searchQuery.trim().toLowerCase();
+
+    if (q) {
+      result = result.filter((c) =>
+        `${c.year} ${c.make} ${c.model} ${c.trim} ${c.color}`.toLowerCase().includes(q)
       );
     }
 
@@ -815,8 +817,19 @@ export function CarProvider({ children }: { children: React.ReactNode }) {
     if ((filters.vehicleCategories ?? []).length > 0) {
       result = result.filter((c) => (filters.vehicleCategories ?? []).includes(c.vehicleCategory));
     }
+    if (filters.makeBrand) {
+      result = result.filter((c) => c.make === filters.makeBrand);
+    }
 
     result.sort((a, b) => {
+      // When there's a search query, sort exact make+model matches first
+      if (q) {
+        const aFull = `${a.year} ${a.make} ${a.model} ${a.trim}`.toLowerCase();
+        const bFull = `${b.year} ${b.make} ${b.model} ${b.trim}`.toLowerCase();
+        const aScore = aFull === q ? 4 : aFull.startsWith(q) ? 3 : q.split(" ").every((w) => aFull.includes(w)) ? 2 : 1;
+        const bScore = bFull === q ? 4 : bFull.startsWith(q) ? 3 : q.split(" ").every((w) => bFull.includes(w)) ? 2 : 1;
+        if (aScore !== bScore) return bScore - aScore;
+      }
       if (filters.sortBy === "price") return a.price - b.price;
       if (filters.sortBy === "dealScore") return b.dealScore - a.dealScore;
       if (filters.sortBy === "mileage") return a.mileage - b.mileage;

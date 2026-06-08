@@ -1,0 +1,3 @@
+- [Brand filter + search priority](brand-filter-search.md) — brand chips (not category chips) drive make filtering; search ranks exact make+model matches first via relevance score in filteredCars sort
+- [Similar Cars section](similar-cars.md) — detected make from search query splits results into primaryCars + similarCars; shown in ListFooterComponent with clear "Other Brands" label
+- [Dealer directory](dealer-directory.md) — dealers.tsx is a non-tab full screen (router.push("/dealers")), accessible from search footer; DealerCard + dealers.ts utility created
