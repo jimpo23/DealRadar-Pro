@@ -134,14 +134,19 @@ export default function CarCard({ car, compact = false }: Props) {
           {/* Dealer row */}
           <View style={styles.dealerRow}>
             <View style={{ flex: 1 }}>
-              <Text style={[styles.dealerName, { color: colors.mutedForeground }]} numberOfLines={1}>
-                {car.dealerName}
-                {car.dealerRating > 0 && (
-                  <Text style={{ color: "#F5C518" }}>  {car.dealerRating.toFixed(1)}</Text>
+              <View style={styles.dealerNameRow}>
+                <Text style={[styles.dealerName, { color: colors.mutedForeground }]} numberOfLines={1}>
+                  {car.dealerName}
+                </Text>
+                {car.verified && (
+                  <View style={[styles.verifiedChip, { backgroundColor: "#00CFFF18" }]}>
+                    <MaterialCommunityIcons name="shield-check" size={9} color="#00CFFF" />
+                    <Text style={styles.verifiedChipText}>Verified</Text>
+                  </View>
                 )}
-              </Text>
+              </View>
               <Text style={[styles.daysListed, { color: colors.mutedForeground }]}>
-                Listed {car.daysListed}d ago · {car.sellerType}
+                {car.dealerRating > 0 ? `★ ${car.dealerRating.toFixed(1)} · ` : ""}Listed {car.daysListed}d ago · {car.sellerType}
               </Text>
             </View>
 
@@ -253,7 +258,10 @@ const styles = StyleSheet.create({
   },
   statLabel: { fontSize: 11, fontFamily: "Inter_400Regular" },
   dealerRow: { flexDirection: "row", alignItems: "center" },
+  dealerNameRow: { flexDirection: "row", alignItems: "center", gap: 5 },
   dealerName: { fontSize: 12, fontFamily: "Inter_500Medium" },
+  verifiedChip: { flexDirection: "row", alignItems: "center", gap: 3, paddingHorizontal: 6, paddingVertical: 2, borderRadius: 20 },
+  verifiedChipText: { fontSize: 9, fontFamily: "Inter_700Bold", color: "#00CFFF" },
   daysListed: { fontSize: 11, fontFamily: "Inter_400Regular", marginTop: 1 },
   actions: { flexDirection: "row", gap: 4 },
   actionBtn: { padding: 8 },

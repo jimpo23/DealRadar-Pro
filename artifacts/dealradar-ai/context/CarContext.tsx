@@ -11,6 +11,18 @@ export type DealLabel = "Steal Deal" | "Good Deal" | "Fair Price" | "Overpriced"
 export type TitleStatus = "Clean" | "Salvage" | "Rebuilt";
 export type SellerType = "Dealer" | "Private";
 
+export interface DealerHours {
+  day: string;
+  hours: string;
+}
+
+export interface DealerReview {
+  author: string;
+  rating: number;
+  text: string;
+  date: string;
+}
+
 export interface Car {
   id: string;
   year: number;
@@ -25,6 +37,12 @@ export interface Car {
   dealerName: string;
   dealerPhone: string;
   dealerRating: number;
+  dealerWebsite: string;
+  dealerAddress: string;
+  dealerHours: DealerHours[];
+  dealerReviews: DealerReview[];
+  verified: boolean;
+  verifiedBadges: string[];
   dealScore: number;
   dealLabel: DealLabel;
   titleStatus: TitleStatus;
@@ -63,6 +81,12 @@ const DEFAULT_FILTERS: Filters = {
   sortBy: "price",
 };
 
+const STANDARD_HOURS: DealerHours[] = [
+  { day: "Mon – Fri", hours: "9:00 AM – 7:00 PM" },
+  { day: "Saturday", hours: "9:00 AM – 6:00 PM" },
+  { day: "Sunday", hours: "11:00 AM – 4:00 PM" },
+];
+
 const ALL_CARS: Car[] = [
   {
     id: "1",
@@ -78,6 +102,16 @@ const ALL_CARS: Car[] = [
     dealerName: "Valley Auto Group",
     dealerPhone: "(559) 555-0191",
     dealerRating: 4.6,
+    dealerWebsite: "https://valleyautogroup.com",
+    dealerAddress: "3820 N Blackstone Ave, Fresno, CA 93726",
+    dealerHours: STANDARD_HOURS,
+    dealerReviews: [
+      { author: "Marcus T.", rating: 5, text: "Bought my Camry here — no-pressure sales team and very transparent with CarFax. Walked out feeling great about the deal.", date: "Apr 2026" },
+      { author: "Priya S.", rating: 4, text: "Good selection and honest pricing. Dealer was upfront about the minor ding on the rear bumper.", date: "Mar 2026" },
+      { author: "James R.", rating: 5, text: "Best used car dealer in the valley. Fair prices, quick paperwork.", date: "Jan 2026" },
+    ],
+    verified: true,
+    verifiedBadges: ["Licensed Dealer", "Trusted Seller", "Verified Inventory"],
     dealScore: 87,
     dealLabel: "Steal Deal",
     titleStatus: "Clean",
@@ -107,6 +141,19 @@ const ALL_CARS: Car[] = [
     dealerName: "Central Valley Honda",
     dealerPhone: "(559) 555-0234",
     dealerRating: 4.3,
+    dealerWebsite: "https://centralvalleyhonda.com",
+    dealerAddress: "4790 W Shaw Ave, Fresno, CA 93722",
+    dealerHours: [
+      { day: "Mon – Fri", hours: "8:30 AM – 8:00 PM" },
+      { day: "Saturday", hours: "9:00 AM – 7:00 PM" },
+      { day: "Sunday", hours: "10:00 AM – 5:00 PM" },
+    ],
+    dealerReviews: [
+      { author: "Sandra L.", rating: 4, text: "Smooth buying experience. Finance team was thorough and found me a better rate than my bank.", date: "May 2026" },
+      { author: "Kevin M.", rating: 5, text: "Certified pre-owned process was well explained. Very happy with my Accord.", date: "Feb 2026" },
+    ],
+    verified: true,
+    verifiedBadges: ["Licensed Dealer", "Verified Inventory"],
     dealScore: 74,
     dealLabel: "Good Deal",
     titleStatus: "Clean",
@@ -135,6 +182,15 @@ const ALL_CARS: Car[] = [
     dealerName: "Clovis Nissan",
     dealerPhone: "(559) 555-0378",
     dealerRating: 4.1,
+    dealerWebsite: "https://clovisnissan.com",
+    dealerAddress: "1565 Shaw Ave, Clovis, CA 93611",
+    dealerHours: STANDARD_HOURS,
+    dealerReviews: [
+      { author: "Amy C.", rating: 4, text: "They disclosed the prior accident upfront, which I really appreciated. Price reflected the history fairly.", date: "Apr 2026" },
+      { author: "Derek N.", rating: 3, text: "Decent experience but the wait time was long. Car was exactly as described.", date: "Mar 2026" },
+    ],
+    verified: true,
+    verifiedBadges: ["Licensed Dealer", "Trusted Seller"],
     dealScore: 71,
     dealLabel: "Good Deal",
     titleStatus: "Clean",
@@ -163,6 +219,20 @@ const ALL_CARS: Car[] = [
     dealerName: "Fresno Toyota",
     dealerPhone: "(559) 555-0412",
     dealerRating: 4.7,
+    dealerWebsite: "https://fresnotoyota.com",
+    dealerAddress: "5580 N Blackstone Ave, Fresno, CA 93710",
+    dealerHours: [
+      { day: "Mon – Fri", hours: "8:00 AM – 8:00 PM" },
+      { day: "Saturday", hours: "8:00 AM – 7:00 PM" },
+      { day: "Sunday", hours: "10:00 AM – 5:00 PM" },
+    ],
+    dealerReviews: [
+      { author: "Tina W.", rating: 5, text: "Excellent Toyota certified buying experience. Car was spotless and they covered everything in detail.", date: "May 2026" },
+      { author: "Raj P.", rating: 5, text: "No-haggle pricing, trade-in was fair. Will be back for my next vehicle.", date: "Apr 2026" },
+      { author: "Lisa M.", rating: 4, text: "Great inventory. Staff was knowledgeable about all the RAV4 trim differences.", date: "Feb 2026" },
+    ],
+    verified: true,
+    verifiedBadges: ["Licensed Dealer", "Trusted Seller", "Verified Inventory"],
     dealScore: 79,
     dealLabel: "Good Deal",
     titleStatus: "Clean",
@@ -191,6 +261,18 @@ const ALL_CARS: Car[] = [
     dealerName: "Madera Auto Sales",
     dealerPhone: "(559) 555-0567",
     dealerRating: 3.9,
+    dealerWebsite: "https://maderaauto.com",
+    dealerAddress: "216 N Gateway Dr, Madera, CA 93637",
+    dealerHours: [
+      { day: "Mon – Sat", hours: "9:00 AM – 6:00 PM" },
+      { day: "Sunday", hours: "Closed" },
+    ],
+    dealerReviews: [
+      { author: "Carlos G.", rating: 4, text: "Small but reputable lot. The Civic I bought was well-maintained and priced fairly for the area.", date: "Mar 2026" },
+      { author: "Beth A.", rating: 3, text: "OK experience. Not much room for negotiation but staff was friendly.", date: "Jan 2026" },
+    ],
+    verified: true,
+    verifiedBadges: ["Licensed Dealer"],
     dealScore: 65,
     dealLabel: "Fair Price",
     titleStatus: "Clean",
@@ -219,6 +301,15 @@ const ALL_CARS: Car[] = [
     dealerName: "SD Auto Warehouse",
     dealerPhone: "(619) 555-0188",
     dealerRating: 4.4,
+    dealerWebsite: "https://sdautowarehouse.com",
+    dealerAddress: "7430 Clairemont Mesa Blvd, San Diego, CA 92111",
+    dealerHours: STANDARD_HOURS,
+    dealerReviews: [
+      { author: "Elena V.", rating: 5, text: "Drove down from Fresno for this deal and it was 100% worth it. Saved nearly $1,800 vs local prices.", date: "May 2026" },
+      { author: "Tom H.", rating: 4, text: "Very smooth process, car looked exactly like the photos. Honest team.", date: "Apr 2026" },
+    ],
+    verified: true,
+    verifiedBadges: ["Licensed Dealer", "Trusted Seller", "Verified Inventory"],
     dealScore: 92,
     dealLabel: "Steal Deal",
     titleStatus: "Clean",
@@ -247,6 +338,15 @@ const ALL_CARS: Car[] = [
     dealerName: "Fresno Hyundai",
     dealerPhone: "(559) 555-0623",
     dealerRating: 4.2,
+    dealerWebsite: "https://fresnohyundai.com",
+    dealerAddress: "5330 N Blackstone Ave, Fresno, CA 93710",
+    dealerHours: STANDARD_HOURS,
+    dealerReviews: [
+      { author: "Natalie K.", rating: 4, text: "Good selection of Hyundais. Salesperson was patient and didn't rush us at all.", date: "Apr 2026" },
+      { author: "Victor P.", rating: 4, text: "Solid dealer. Hyundai's warranty made this a no-brainer for our family.", date: "Feb 2026" },
+    ],
+    verified: true,
+    verifiedBadges: ["Licensed Dealer", "Trusted Seller"],
     dealScore: 68,
     dealLabel: "Good Deal",
     titleStatus: "Clean",
@@ -275,6 +375,19 @@ const ALL_CARS: Car[] = [
     dealerName: "Fresno Ford",
     dealerPhone: "(559) 555-0741",
     dealerRating: 3.8,
+    dealerWebsite: "https://fresnoford.com",
+    dealerAddress: "3636 N Blackstone Ave, Fresno, CA 93726",
+    dealerHours: [
+      { day: "Mon – Fri", hours: "9:00 AM – 8:00 PM" },
+      { day: "Saturday", hours: "9:00 AM – 6:00 PM" },
+      { day: "Sunday", hours: "11:00 AM – 4:00 PM" },
+    ],
+    dealerReviews: [
+      { author: "Ryan S.", rating: 3, text: "Car was priced a bit high but they did come down after some back-and-forth. Accident history disclosed.", date: "Mar 2026" },
+      { author: "Jessica B.", rating: 4, text: "Fun buying experience for a fun car. Dealer was a Mustang enthusiast which helped.", date: "Jan 2026" },
+    ],
+    verified: true,
+    verifiedBadges: ["Licensed Dealer"],
     dealScore: 58,
     dealLabel: "Fair Price",
     titleStatus: "Clean",
@@ -303,6 +416,15 @@ const ALL_CARS: Car[] = [
     dealerName: "Visalia Chevy",
     dealerPhone: "(559) 555-0889",
     dealerRating: 4.0,
+    dealerWebsite: "https://visaliachevy.com",
+    dealerAddress: "4024 W Mineral King Ave, Visalia, CA 93291",
+    dealerHours: STANDARD_HOURS,
+    dealerReviews: [
+      { author: "Frank D.", rating: 4, text: "Good deal on this Equinox. They matched a competitor's price without any hassle.", date: "May 2026" },
+      { author: "Maria C.", rating: 4, text: "Clean lot, polite staff. The car was freshly detailed when I picked it up.", date: "Mar 2026" },
+    ],
+    verified: true,
+    verifiedBadges: ["Licensed Dealer", "Verified Inventory"],
     dealScore: 72,
     dealLabel: "Good Deal",
     titleStatus: "Clean",
@@ -331,6 +453,19 @@ const ALL_CARS: Car[] = [
     dealerName: "Valley Subaru",
     dealerPhone: "(559) 555-0912",
     dealerRating: 3.6,
+    dealerWebsite: "https://valleysubaru.com",
+    dealerAddress: "6070 N Blackstone Ave, Fresno, CA 93710",
+    dealerHours: [
+      { day: "Mon – Fri", hours: "9:00 AM – 7:00 PM" },
+      { day: "Saturday", hours: "9:00 AM – 5:00 PM" },
+      { day: "Sunday", hours: "Closed" },
+    ],
+    dealerReviews: [
+      { author: "Greg O.", rating: 2, text: "Priced this Outback well above market. Wouldn't budge. Would look elsewhere first.", date: "Feb 2026" },
+      { author: "Hannah J.", rating: 4, text: "Staff was helpful, but this particular Outback is overpriced compared to similar listings.", date: "Jan 2026" },
+    ],
+    verified: true,
+    verifiedBadges: ["Licensed Dealer"],
     dealScore: 44,
     dealLabel: "Overpriced",
     titleStatus: "Clean",
@@ -359,6 +494,15 @@ const ALL_CARS: Car[] = [
     dealerName: "Kings County Toyota",
     dealerPhone: "(559) 555-1034",
     dealerRating: 4.5,
+    dealerWebsite: "https://kingscountytoyota.com",
+    dealerAddress: "500 N 11th Ave, Hanford, CA 93230",
+    dealerHours: STANDARD_HOURS,
+    dealerReviews: [
+      { author: "Patricia H.", rating: 5, text: "Outstanding service! They gave me a fair trade and matched my financing. Very trustworthy dealer.", date: "Apr 2026" },
+      { author: "Andrew L.", rating: 4, text: "Drove from Fresno — totally worth it. The Corolla was in better shape than the listing photos.", date: "Mar 2026" },
+    ],
+    verified: true,
+    verifiedBadges: ["Licensed Dealer", "Trusted Seller", "Verified Inventory"],
     dealScore: 76,
     dealLabel: "Good Deal",
     titleStatus: "Clean",
@@ -387,6 +531,19 @@ const ALL_CARS: Car[] = [
     dealerName: "Central Valley Honda",
     dealerPhone: "(559) 555-0234",
     dealerRating: 4.3,
+    dealerWebsite: "https://centralvalleyhonda.com",
+    dealerAddress: "4790 W Shaw Ave, Fresno, CA 93722",
+    dealerHours: [
+      { day: "Mon – Fri", hours: "8:30 AM – 8:00 PM" },
+      { day: "Saturday", hours: "9:00 AM – 7:00 PM" },
+      { day: "Sunday", hours: "10:00 AM – 5:00 PM" },
+    ],
+    dealerReviews: [
+      { author: "Sandra L.", rating: 4, text: "Great Honda dealer. The CR-V EX is loaded — easy to see the value here.", date: "May 2026" },
+      { author: "Mike T.", rating: 5, text: "Paperwork was smooth, car was detailed perfectly. Would recommend.", date: "Apr 2026" },
+    ],
+    verified: true,
+    verifiedBadges: ["Licensed Dealer", "Trusted Seller", "Verified Inventory"],
     dealScore: 77,
     dealLabel: "Good Deal",
     titleStatus: "Clean",
@@ -415,6 +572,19 @@ const ALL_CARS: Car[] = [
     dealerName: "LA Auto Center",
     dealerPhone: "(213) 555-1156",
     dealerRating: 4.2,
+    dealerWebsite: "https://laautocenter.com",
+    dealerAddress: "8401 S Vermont Ave, Los Angeles, CA 90044",
+    dealerHours: [
+      { day: "Mon – Fri", hours: "9:00 AM – 8:00 PM" },
+      { day: "Saturday", hours: "9:00 AM – 7:00 PM" },
+      { day: "Sunday", hours: "10:00 AM – 5:00 PM" },
+    ],
+    dealerReviews: [
+      { author: "Olivia R.", rating: 5, text: "Low mileage, like-new Camry at a great price. Dealer had all service records and a fresh detail.", date: "May 2026" },
+      { author: "David K.", rating: 4, text: "Worth the drive from Fresno. Saved over $2k vs anything local.", date: "Apr 2026" },
+    ],
+    verified: true,
+    verifiedBadges: ["Licensed Dealer", "Trusted Seller", "Verified Inventory"],
     dealScore: 83,
     dealLabel: "Steal Deal",
     titleStatus: "Clean",
@@ -443,6 +613,20 @@ const ALL_CARS: Car[] = [
     dealerName: "Capital City Mazda",
     dealerPhone: "(916) 555-1278",
     dealerRating: 4.8,
+    dealerWebsite: "https://capitalcitymazda.com",
+    dealerAddress: "2500 Auburn Blvd, Sacramento, CA 95821",
+    dealerHours: [
+      { day: "Mon – Fri", hours: "8:00 AM – 8:00 PM" },
+      { day: "Saturday", hours: "9:00 AM – 6:00 PM" },
+      { day: "Sunday", hours: "11:00 AM – 5:00 PM" },
+    ],
+    dealerReviews: [
+      { author: "Sophie N.", rating: 5, text: "Highest rated for a reason. Immaculate car, honest staff, fair financing. Couldn't be happier.", date: "May 2026" },
+      { author: "Bryan F.", rating: 5, text: "Drove up from Fresno — no regrets. They even had cold water and snacks in the waiting area.", date: "Mar 2026" },
+      { author: "Aisha T.", rating: 5, text: "Transparent process start to finish. The CX-5 was priced well below similar listings in Sacramento.", date: "Feb 2026" },
+    ],
+    verified: true,
+    verifiedBadges: ["Licensed Dealer", "Trusted Seller", "Verified Inventory"],
     dealScore: 81,
     dealLabel: "Steal Deal",
     titleStatus: "Clean",
@@ -471,6 +655,12 @@ const ALL_CARS: Car[] = [
     dealerName: "Private Seller",
     dealerPhone: "(559) 555-1399",
     dealerRating: 0,
+    dealerWebsite: "",
+    dealerAddress: "Fresno, CA 93720",
+    dealerHours: [],
+    dealerReviews: [],
+    verified: false,
+    verifiedBadges: [],
     dealScore: 35,
     dealLabel: "Overpriced",
     titleStatus: "Clean",

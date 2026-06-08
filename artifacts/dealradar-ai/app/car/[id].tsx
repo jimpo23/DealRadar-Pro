@@ -1,7 +1,7 @@
 import { Feather, Ionicons, MaterialCommunityIcons } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
 import { useLocalSearchParams, useRouter } from "expo-router";
-import React from "react";
+import React, { useState } from "react";
 import {
   Linking,
   Platform,
@@ -26,12 +26,28 @@ function InfoRow({ label, value, accent, colors }: { label: string; value: strin
   );
 }
 
+function StarRating({ rating, size = 12 }: { rating: number; size?: number }) {
+  return (
+    <View style={{ flexDirection: "row", gap: 2 }}>
+      {[1, 2, 3, 4, 5].map((i) => (
+        <Ionicons
+          key={i}
+          name={i <= Math.round(rating) ? "star" : "star-outline"}
+          size={size}
+          color="#F5C518"
+        />
+      ))}
+    </View>
+  );
+}
+
 export default function CarDetailScreen() {
   const colors = useColors();
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const { id } = useLocalSearchParams<{ id: string }>();
   const { getCarById, favorites, toggleFavorite, addToCompare } = useCars();
+  const [hoursExpanded, setHoursExpanded] = useState(false);
 
   const car = getCarById(id ?? "");
   const isFav = car ? favorites.includes(car.id) : false;
@@ -48,6 +64,30 @@ export default function CarDetailScreen() {
   }
 
   const dealColor = getDealColor(car.dealLabel);
+
+  function openPhone() {
+    Linking.openURL(`tel:${car.dealerPhone}`);
+  }
+
+  function openWebsite() {
+    if (car.dealerWebsite) Linking.openURL(car.dealerWebsite);
+  }
+
+  function openListing() {
+    Linking.openURL(car.listingUrl);
+  }
+
+  function openDirections() {
+    const addr = encodeURIComponent(car.dealerAddress);
+    const url = Platform.OS === "ios"
+      ? `maps://?q=${addr}`
+      : `https://maps.google.com/?q=${addr}`;
+    Linking.openURL(url);
+  }
+
+  const avgRating = car.dealerReviews.length > 0
+    ? car.dealerReviews.reduce((s, r) => s + r.rating, 0) / car.dealerReviews.length
+    : 0;
 
   return (
     <View style={[styles.container, { backgroundColor: colors.background }]}>
@@ -82,6 +122,12 @@ export default function CarDetailScreen() {
           <View style={[styles.dealLabelHero, { backgroundColor: dealColor + "22", borderColor: dealColor + "44" }]}>
             <Text style={[styles.dealLabelHeroText, { color: dealColor }]}>{car.dealLabel}</Text>
           </View>
+          {car.verified && (
+            <View style={[styles.verifiedHeroBadge, { backgroundColor: "#00CFFF22", borderColor: "#00CFFF44" }]}>
+              <MaterialCommunityIcons name="shield-check" size={12} color="#00CFFF" />
+              <Text style={[styles.verifiedHeroText, { color: "#00CFFF" }]}>Verified</Text>
+            </View>
+          )}
         </View>
 
         <View style={{ padding: 16, gap: 16 }}>
@@ -138,38 +184,187 @@ export default function CarDetailScreen() {
             <InfoRow label="Market Value" value={formatPrice(car.marketValue)} colors={colors} />
           </View>
 
-          {/* Dealer info */}
+          {/* ── DEALER SECTION ── */}
           <View style={[styles.dealerCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
-            <Text style={[styles.cardTitle, { color: colors.foreground }]}>Dealer Info</Text>
-            <View style={styles.dealerRow}>
-              <View style={[styles.dealerIcon, { backgroundColor: colors.muted }]}>
-                <MaterialCommunityIcons name="store-outline" size={20} color={colors.primary} />
+            {/* Dealer header */}
+            <View style={styles.dealerHeader}>
+              <View style={[styles.dealerIconBox, { backgroundColor: colors.muted }]}>
+                <MaterialCommunityIcons name="store-outline" size={22} color={colors.primary} />
               </View>
               <View style={{ flex: 1 }}>
-                <Text style={[styles.dealerName, { color: colors.foreground }]}>{car.dealerName}</Text>
-                <Text style={[styles.dealerCity, { color: colors.mutedForeground }]}>{car.city}, {car.state} · {car.distance === 0 ? "Nearby" : `${car.distance} mi away`}</Text>
+                <View style={styles.dealerNameRow}>
+                  <Text style={[styles.dealerName, { color: colors.foreground }]}>{car.dealerName}</Text>
+                  {car.verified && (
+                    <View style={[styles.verifiedInlineBadge, { backgroundColor: "#00CFFF18" }]}>
+                      <MaterialCommunityIcons name="shield-check" size={11} color="#00CFFF" />
+                      <Text style={styles.verifiedInlineText}>Verified</Text>
+                    </View>
+                  )}
+                </View>
+                <Text style={[styles.dealerAddr, { color: colors.mutedForeground }]}>{car.dealerAddress}</Text>
                 {car.dealerRating > 0 && (
-                  <Text style={[{ color: "#F5C518", fontSize: 12, fontFamily: "Inter_500Medium" }]}>
-                    {car.dealerRating.toFixed(1)} stars
-                  </Text>
+                  <View style={styles.ratingRow}>
+                    <StarRating rating={car.dealerRating} size={11} />
+                    <Text style={[styles.ratingText, { color: colors.mutedForeground }]}>
+                      {car.dealerRating.toFixed(1)} · {car.dealerReviews.length} reviews
+                    </Text>
+                  </View>
                 )}
               </View>
             </View>
+
+            {/* Verified badges */}
+            {car.verifiedBadges.length > 0 && (
+              <View style={styles.badgesRow}>
+                {car.verifiedBadges.map((badge) => (
+                  <View key={badge} style={[styles.verifiedBadge, { backgroundColor: colors.muted, borderColor: colors.border }]}>
+                    <MaterialCommunityIcons
+                      name={
+                        badge === "Licensed Dealer" ? "certificate-outline" :
+                        badge === "Trusted Seller" ? "hand-heart-outline" :
+                        "clipboard-check-outline"
+                      }
+                      size={12}
+                      color={colors.primary}
+                    />
+                    <Text style={[styles.verifiedBadgeText, { color: colors.foreground }]}>{badge}</Text>
+                  </View>
+                ))}
+              </View>
+            )}
+
+            <View style={[styles.divider, { backgroundColor: colors.border }]} />
+
+            {/* One-click actions */}
+            <View style={styles.actionGrid}>
+              <ActionButton
+                icon="phone"
+                label="Call Dealer"
+                onPress={openPhone}
+                colors={colors}
+                primary
+              />
+              {car.dealerWebsite ? (
+                <ActionButton
+                  icon="globe"
+                  label="Visit Website"
+                  onPress={openWebsite}
+                  colors={colors}
+                />
+              ) : null}
+              <ActionButton
+                icon="navigation"
+                label="Get Directions"
+                onPress={openDirections}
+                colors={colors}
+              />
+              <ActionButton
+                icon="external-link"
+                label="View Listing"
+                onPress={openListing}
+                colors={colors}
+              />
+            </View>
+
+            <View style={[styles.divider, { backgroundColor: colors.border }]} />
+
+            {/* Dealer hours */}
+            {car.dealerHours.length > 0 && (
+              <>
+                <TouchableOpacity
+                  onPress={() => setHoursExpanded((v) => !v)}
+                  style={styles.hoursToggle}
+                >
+                  <Feather name="clock" size={14} color={colors.primary} />
+                  <Text style={[styles.hoursToggleText, { color: colors.foreground }]}>Dealer Hours</Text>
+                  <Feather
+                    name={hoursExpanded ? "chevron-up" : "chevron-down"}
+                    size={14}
+                    color={colors.mutedForeground}
+                    style={{ marginLeft: "auto" }}
+                  />
+                </TouchableOpacity>
+                {hoursExpanded && (
+                  <View style={styles.hoursGrid}>
+                    {car.dealerHours.map((h) => (
+                      <View key={h.day} style={styles.hoursRow}>
+                        <Text style={[styles.hoursDay, { color: colors.mutedForeground }]}>{h.day}</Text>
+                        <Text style={[styles.hoursTime, { color: h.hours === "Closed" ? "#FF3B5C" : colors.foreground }]}>{h.hours}</Text>
+                      </View>
+                    ))}
+                  </View>
+                )}
+                <View style={[styles.divider, { backgroundColor: colors.border }]} />
+              </>
+            )}
+
+            {/* Reviews */}
+            {car.dealerReviews.length > 0 && (
+              <>
+                <View style={styles.reviewsHeader}>
+                  <Text style={[styles.reviewsTitle, { color: colors.foreground }]}>Customer Reviews</Text>
+                  {avgRating > 0 && (
+                    <View style={styles.avgRatingBadge}>
+                      <Text style={[styles.avgRatingText, { color: getScoreColor(avgRating * 20) }]}>
+                        {avgRating.toFixed(1)}
+                      </Text>
+                      <Ionicons name="star" size={11} color="#F5C518" />
+                    </View>
+                  )}
+                </View>
+                {car.dealerReviews.map((review, i) => (
+                  <View
+                    key={i}
+                    style={[
+                      styles.reviewCard,
+                      { backgroundColor: colors.muted, borderColor: colors.border },
+                      i < car.dealerReviews.length - 1 && { marginBottom: 8 },
+                    ]}
+                  >
+                    <View style={styles.reviewTop}>
+                      <View style={[styles.reviewAvatar, { backgroundColor: colors.primary + "22" }]}>
+                        <Text style={[styles.reviewAvatarText, { color: colors.primary }]}>
+                          {review.author[0]}
+                        </Text>
+                      </View>
+                      <View style={{ flex: 1 }}>
+                        <View style={styles.reviewAuthorRow}>
+                          <Text style={[styles.reviewAuthor, { color: colors.foreground }]}>{review.author}</Text>
+                          <Text style={[styles.reviewDate, { color: colors.mutedForeground }]}>{review.date}</Text>
+                        </View>
+                        <StarRating rating={review.rating} size={10} />
+                      </View>
+                    </View>
+                    <Text style={[styles.reviewText, { color: colors.mutedForeground }]}>{review.text}</Text>
+                  </View>
+                ))}
+              </>
+            )}
+
+            {/* Private seller note */}
+            {car.sellerType === "Private" && (
+              <View style={[styles.privateBanner, { backgroundColor: colors.muted, borderColor: colors.border }]}>
+                <Feather name="info" size={13} color={colors.mutedForeground} />
+                <Text style={[styles.privateText, { color: colors.mutedForeground }]}>
+                  Private seller — no dealer verification available. Always meet in a public place and get a pre-purchase inspection.
+                </Text>
+              </View>
+            )}
           </View>
         </View>
       </ScrollView>
 
-      {/* Action bar */}
+      {/* Sticky action bar */}
       <View style={[styles.actionBar, { backgroundColor: colors.card, borderTopColor: colors.border, paddingBottom: botPad + 12 }]}>
         <TouchableOpacity
-          onPress={() => Linking.openURL(`tel:${car.dealerPhone}`)}
+          onPress={openPhone}
           style={[styles.callBtn, { backgroundColor: colors.secondary, borderColor: colors.border }]}
         >
           <Feather name="phone" size={18} color={colors.primary} />
           <Text style={[styles.callText, { color: colors.primary }]}>Call</Text>
         </TouchableOpacity>
         <TouchableOpacity
-          onPress={() => Linking.openURL(car.listingUrl)}
+          onPress={openListing}
           style={[styles.viewBtn, { backgroundColor: colors.primary }]}
         >
           <Feather name="external-link" size={18} color={colors.primaryForeground} />
@@ -187,6 +382,32 @@ function StatBox({ icon, label, value, colors }: { icon: string; label: string; 
       <Text style={[styles.statLabel, { color: colors.mutedForeground }]}>{label}</Text>
       <Text style={[styles.statValue, { color: colors.foreground }]}>{value}</Text>
     </View>
+  );
+}
+
+function ActionButton({
+  icon, label, onPress, colors, primary,
+}: {
+  icon: string;
+  label: string;
+  onPress: () => void;
+  colors: any;
+  primary?: boolean;
+}) {
+  return (
+    <TouchableOpacity
+      onPress={onPress}
+      style={[
+        styles.actionGridBtn,
+        {
+          backgroundColor: primary ? colors.primary + "18" : colors.muted,
+          borderColor: primary ? colors.primary + "40" : colors.border,
+        },
+      ]}
+    >
+      <Feather name={icon as never} size={16} color={primary ? colors.primary : colors.foreground} />
+      <Text style={[styles.actionGridLabel, { color: primary ? colors.primary : colors.foreground }]}>{label}</Text>
+    </TouchableOpacity>
   );
 }
 
@@ -213,6 +434,19 @@ const styles = StyleSheet.create({
     borderWidth: 1,
   },
   dealLabelHeroText: { fontSize: 13, fontFamily: "Inter_700Bold" },
+  verifiedHeroBadge: {
+    position: "absolute",
+    top: 16,
+    right: 16,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 20,
+    borderWidth: 1,
+  },
+  verifiedHeroText: { fontSize: 11, fontFamily: "Inter_700Bold" },
   titleRow: { flexDirection: "row", alignItems: "flex-start", justifyContent: "space-between" },
   carTitle: { fontSize: 22, fontFamily: "Inter_700Bold" },
   carTrim: { fontSize: 13, fontFamily: "Inter_400Regular", marginTop: 2 },
@@ -241,11 +475,84 @@ const styles = StyleSheet.create({
   infoRow: { flexDirection: "row", justifyContent: "space-between", paddingHorizontal: 14, paddingVertical: 10, borderBottomWidth: 1 },
   infoLabel: { fontSize: 13, fontFamily: "Inter_400Regular" },
   infoValue: { fontSize: 13, fontFamily: "Inter_600SemiBold" },
+
+  /* Dealer card */
   dealerCard: { borderRadius: 14, borderWidth: 1, padding: 14, gap: 12 },
-  dealerRow: { flexDirection: "row", gap: 12, alignItems: "flex-start" },
-  dealerIcon: { width: 44, height: 44, borderRadius: 10, alignItems: "center", justifyContent: "center" },
-  dealerName: { fontSize: 14, fontFamily: "Inter_700Bold" },
-  dealerCity: { fontSize: 12, fontFamily: "Inter_400Regular", marginTop: 2 },
+  dealerHeader: { flexDirection: "row", gap: 12, alignItems: "flex-start" },
+  dealerIconBox: { width: 46, height: 46, borderRadius: 12, alignItems: "center", justifyContent: "center" },
+  dealerNameRow: { flexDirection: "row", alignItems: "center", gap: 6, flexWrap: "wrap", marginBottom: 2 },
+  dealerName: { fontSize: 15, fontFamily: "Inter_700Bold" },
+  verifiedInlineBadge: { flexDirection: "row", alignItems: "center", gap: 3, paddingHorizontal: 7, paddingVertical: 2, borderRadius: 20 },
+  verifiedInlineText: { fontSize: 10, fontFamily: "Inter_700Bold", color: "#00CFFF" },
+  dealerAddr: { fontSize: 12, fontFamily: "Inter_400Regular", marginBottom: 4 },
+  ratingRow: { flexDirection: "row", alignItems: "center", gap: 6 },
+  ratingText: { fontSize: 11, fontFamily: "Inter_400Regular" },
+
+  /* Verified badges */
+  badgesRow: { flexDirection: "row", flexWrap: "wrap", gap: 6 },
+  verifiedBadge: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 5,
+    paddingHorizontal: 9,
+    paddingVertical: 4,
+    borderRadius: 20,
+    borderWidth: 1,
+  },
+  verifiedBadgeText: { fontSize: 11, fontFamily: "Inter_500Medium" },
+
+  divider: { height: 1, marginHorizontal: -14 },
+
+  /* Action grid */
+  actionGrid: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
+  actionGridBtn: {
+    flex: 1,
+    minWidth: "44%",
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 6,
+    paddingVertical: 11,
+    paddingHorizontal: 10,
+    borderRadius: 12,
+    borderWidth: 1,
+  },
+  actionGridLabel: { fontSize: 12, fontFamily: "Inter_600SemiBold" },
+
+  /* Hours */
+  hoursToggle: { flexDirection: "row", alignItems: "center", gap: 8 },
+  hoursToggleText: { fontSize: 14, fontFamily: "Inter_600SemiBold" },
+  hoursGrid: { gap: 6, marginTop: 4 },
+  hoursRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
+  hoursDay: { fontSize: 12, fontFamily: "Inter_400Regular" },
+  hoursTime: { fontSize: 12, fontFamily: "Inter_500Medium" },
+
+  /* Reviews */
+  reviewsHeader: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
+  reviewsTitle: { fontSize: 14, fontFamily: "Inter_700Bold" },
+  avgRatingBadge: { flexDirection: "row", alignItems: "center", gap: 3 },
+  avgRatingText: { fontSize: 14, fontFamily: "Inter_700Bold" },
+  reviewCard: { borderRadius: 12, borderWidth: 1, padding: 12, gap: 8 },
+  reviewTop: { flexDirection: "row", gap: 10, alignItems: "flex-start" },
+  reviewAvatar: { width: 32, height: 32, borderRadius: 16, alignItems: "center", justifyContent: "center" },
+  reviewAvatarText: { fontSize: 14, fontFamily: "Inter_700Bold" },
+  reviewAuthorRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginBottom: 3 },
+  reviewAuthor: { fontSize: 12, fontFamily: "Inter_600SemiBold" },
+  reviewDate: { fontSize: 10, fontFamily: "Inter_400Regular" },
+  reviewText: { fontSize: 12, fontFamily: "Inter_400Regular", lineHeight: 18 },
+
+  /* Private banner */
+  privateBanner: {
+    flexDirection: "row",
+    alignItems: "flex-start",
+    gap: 8,
+    padding: 10,
+    borderRadius: 10,
+    borderWidth: 1,
+  },
+  privateText: { fontSize: 11, fontFamily: "Inter_400Regular", flex: 1, lineHeight: 16 },
+
+  /* Bottom action bar */
   actionBar: { padding: 16, paddingTop: 12, borderTopWidth: 1, flexDirection: "row", gap: 10 },
   callBtn: { flex: 0.35, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8, paddingVertical: 14, borderRadius: 14, borderWidth: 1 },
   callText: { fontSize: 15, fontFamily: "Inter_700Bold" },
