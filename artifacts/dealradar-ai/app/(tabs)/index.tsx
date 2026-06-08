@@ -1,4 +1,5 @@
 import { Feather, MaterialCommunityIcons } from "@expo/vector-icons";
+import { useRouter } from "expo-router";
 import React, { useState } from "react";
 import {
   FlatList,
@@ -29,6 +30,7 @@ const SORT_LABELS: Record<Filters["sortBy"], string> = {
 export default function SearchScreen() {
   const colors = useColors();
   const insets = useSafeAreaInsets();
+  const router = useRouter();
   const { filteredCars, searchQuery, setSearchQuery, currentCity, setCurrentCity, filters } = useCars();
   const [showFilters, setShowFilters] = useState(false);
   const [showCities, setShowCities] = useState(false);
@@ -150,6 +152,28 @@ export default function SearchScreen() {
             </Text>
           </View>
         }
+        ListFooterComponent={
+          filteredCars.length > 0 ? (
+            <TouchableOpacity
+              onPress={() => router.push("/dealer")}
+              style={[styles.dealerBanner, { backgroundColor: colors.card, borderColor: colors.border }]}
+            >
+              <View style={[styles.dealerBannerIcon, { backgroundColor: colors.primary + "18" }]}>
+                <MaterialCommunityIcons name="store-outline" size={22} color={colors.primary} />
+              </View>
+              <View style={{ flex: 1 }}>
+                <Text style={[styles.dealerBannerTitle, { color: colors.foreground }]}>Are you a dealership?</Text>
+                <Text style={[styles.dealerBannerSub, { color: colors.mutedForeground }]}>
+                  First month free · Pay-per-lead after trial
+                </Text>
+              </View>
+              <View style={[styles.dealerBannerBadge, { backgroundColor: "#00E67618" }]}>
+                <Text style={styles.dealerBannerBadgeText}>Free Trial</Text>
+              </View>
+              <Feather name="chevron-right" size={14} color={colors.mutedForeground} />
+            </TouchableOpacity>
+          ) : null
+        }
       />
 
       <FilterSheet visible={showFilters} onClose={() => setShowFilters(false)} />
@@ -216,4 +240,19 @@ const styles = StyleSheet.create({
   emptyState: { alignItems: "center", paddingTop: 80, gap: 12 },
   emptyTitle: { fontSize: 18, fontFamily: "Inter_700Bold" },
   emptyBody: { fontSize: 14, fontFamily: "Inter_400Regular", textAlign: "center" },
+  dealerBanner: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+    padding: 14,
+    borderRadius: 16,
+    borderWidth: 1,
+    marginTop: 4,
+    marginBottom: 8,
+  },
+  dealerBannerIcon: { width: 42, height: 42, borderRadius: 11, alignItems: "center", justifyContent: "center" },
+  dealerBannerTitle: { fontSize: 13, fontFamily: "Inter_700Bold" },
+  dealerBannerSub: { fontSize: 11, fontFamily: "Inter_400Regular", marginTop: 2 },
+  dealerBannerBadge: { paddingHorizontal: 8, paddingVertical: 3, borderRadius: 20 },
+  dealerBannerBadgeText: { fontSize: 10, fontFamily: "Inter_700Bold", color: "#00E676" },
 });
