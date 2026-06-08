@@ -1,8 +1,9 @@
 import { Feather, Ionicons, MaterialCommunityIcons } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
 import { useRouter } from "expo-router";
-import React from "react";
+import React, { useState } from "react";
 import {
+  Image,
   Platform,
   Pressable,
   StyleSheet,
@@ -24,6 +25,7 @@ import {
   useCars,
 } from "@/context/CarContext";
 import { useColors } from "@/hooks/useColors";
+import { getPhotosForCar, getThumbnailUrl } from "@/utils/carPhotos";
 import DealScoreBadge from "./DealScoreBadge";
 
 interface Props {
@@ -42,6 +44,10 @@ export default function CarCard({ car, compact = false }: Props) {
   const scale = useSharedValue(1);
   const animStyle = useAnimatedStyle(() => ({ transform: [{ scale: scale.value }] }));
 
+  const thumbnailUrl = getThumbnailUrl(car.id);
+  const photoCount = getPhotosForCar(car.id).length;
+  const [imgError, setImgError] = useState(false);
+
   function handlePress() {
     scale.value = withSpring(0.97, {}, () => {
       scale.value = withSpring(1);
@@ -59,6 +65,8 @@ export default function CarCard({ car, compact = false }: Props) {
     addToCompare(car.id);
   }
 
+  const showPhoto = thumbnailUrl && !imgError;
+
   return (
     <Animated.View style={animStyle}>
       <Pressable
@@ -71,7 +79,6 @@ export default function CarCard({ car, compact = false }: Props) {
         {/* Header row */}
         <View style={styles.header}>
           <View style={styles.headerLeft}>
-            {/* Deal label badge */}
             <View style={[styles.labelBadge, { backgroundColor: dealColor + "22" }]}>
               <Text style={[styles.labelText, { color: dealColor }]}>
                 {car.dealLabel}
@@ -89,15 +96,55 @@ export default function CarCard({ car, compact = false }: Props) {
           <DealScoreBadge score={car.dealScore} size="sm" />
         </View>
 
-        {/* Car thumbnail placeholder */}
-        <View style={[styles.imageContainer, { backgroundColor: colors.muted }]}>
-          <MaterialCommunityIcons
-            name="car-side"
-            size={compact ? 48 : 64}
-            color={colors.mutedForeground + "60"}
-          />
-          <View style={[styles.distancePill, { backgroundColor: colors.secondary }]}>
-            <Text style={[styles.distanceText, { color: colors.mutedForeground }]}>
+        {/* Car thumbnail — real photo or icon fallback */}
+        <View
+          style={[
+            styles.imageContainer,
+            {
+              backgroundColor: showPhoto ? "#000" : colors.muted,
+              height: compact ? 90 : 120,
+            },
+          ]}
+        >
+          {showPhoto ? (
+            <>
+              <Image
+                source={{ uri: thumbnailUrl }}
+                style={StyleSheet.absoluteFillObject}
+                resizeMode="cover"
+                onError={() => setImgError(true)}
+              />
+              {/* Dark gradient at bottom */}
+              <View style={styles.imgGradient} />
+              {/* Photo count badge */}
+              <View style={[styles.photoCountBadge, { backgroundColor: "rgba(0,0,0,0.60)" }]}>
+                <Feather name="camera" size={9} color="#fff" />
+                <Text style={styles.photoCountText}> {photoCount}</Text>
+              </View>
+              {/* AI verified pill */}
+              {car.verified && photoCount >= 8 && (
+                <View style={[styles.aiVerifiedPill, { backgroundColor: "rgba(0,207,255,0.20)" }]}>
+                  <MaterialCommunityIcons name="shield-check" size={9} color="#00CFFF" />
+                  <Text style={styles.aiVerifiedText}> AI</Text>
+                </View>
+              )}
+            </>
+          ) : (
+            <>
+              <MaterialCommunityIcons
+                name="camera-off"
+                size={compact ? 36 : 48}
+                color={colors.mutedForeground + "50"}
+              />
+              <Text style={[styles.noPhotoText, { color: colors.mutedForeground + "70" }]}>
+                Photos Coming Soon
+              </Text>
+            </>
+          )}
+
+          {/* Distance pill always visible */}
+          <View style={[styles.distancePill, { backgroundColor: showPhoto ? "rgba(0,0,0,0.55)" : colors.secondary }]}>
+            <Text style={[styles.distanceText, { color: showPhoto ? "#fff" : colors.mutedForeground }]}>
               {car.distance === 0 ? "Nearby" : `${car.distance} mi`}
             </Text>
           </View>
@@ -206,7 +253,7 @@ const styles = StyleSheet.create({
     justifyContent: "space-between",
     paddingHorizontal: 14,
     paddingTop: 12,
-    paddingBottom: 4,
+    paddingBottom: 8,
   },
   headerLeft: { flex: 1, gap: 4, marginRight: 8 },
   labelBadge: {
@@ -226,14 +273,49 @@ const styles = StyleSheet.create({
   },
   crossCityText: { fontSize: 10, fontFamily: "Inter_500Medium" },
   imageContainer: {
-    height: 100,
     alignItems: "center",
     justifyContent: "center",
     marginHorizontal: 14,
-    borderRadius: 10,
+    borderRadius: 12,
     marginBottom: 12,
+    overflow: "hidden",
     position: "relative",
   },
+  imgGradient: {
+    position: "absolute",
+    bottom: 0,
+    left: 0,
+    right: 0,
+    height: 40,
+    backgroundColor: "rgba(0,0,0,0.3)",
+  },
+  noPhotoText: {
+    fontSize: 10,
+    fontFamily: "Inter_400Regular",
+    marginTop: 6,
+  },
+  photoCountBadge: {
+    position: "absolute",
+    top: 8,
+    right: 8,
+    flexDirection: "row",
+    alignItems: "center",
+    paddingHorizontal: 7,
+    paddingVertical: 3,
+    borderRadius: 10,
+  },
+  photoCountText: { fontSize: 10, fontFamily: "Inter_600SemiBold", color: "#fff" },
+  aiVerifiedPill: {
+    position: "absolute",
+    top: 8,
+    left: 8,
+    flexDirection: "row",
+    alignItems: "center",
+    paddingHorizontal: 7,
+    paddingVertical: 3,
+    borderRadius: 10,
+  },
+  aiVerifiedText: { fontSize: 9, fontFamily: "Inter_700Bold", color: "#00CFFF" },
   distancePill: {
     position: "absolute",
     bottom: 8,

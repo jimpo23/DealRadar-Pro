@@ -14,8 +14,11 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import DealScoreBadge from "@/components/DealScoreBadge";
+import { AIPhotoCheck } from "@/components/PhotoGallery";
+import PhotoGallery from "@/components/PhotoGallery";
 import { formatMileage, formatPrice, getDealColor, getScoreColor, useCars } from "@/context/CarContext";
 import { useColors } from "@/hooks/useColors";
+import { getPhotosForCar } from "@/utils/carPhotos";
 
 function InfoRow({ label, value, accent, colors }: { label: string; value: string; accent?: boolean; colors: any }) {
   return (
@@ -64,6 +67,7 @@ export default function CarDetailScreen() {
   }
 
   const dealColor = getDealColor(car.dealLabel);
+  const photos = getPhotosForCar(car.id);
 
   function openPhone() {
     Linking.openURL(`tel:${car.dealerPhone}`);
@@ -91,7 +95,7 @@ export default function CarDetailScreen() {
 
   return (
     <View style={[styles.container, { backgroundColor: colors.background }]}>
-      {/* Header */}
+      {/* ── Floating header ── */}
       <View style={[styles.header, { paddingTop: topPad + 4, borderBottomColor: colors.border }]}>
         <TouchableOpacity onPress={() => router.back()} style={styles.backBtn}>
           <Feather name="arrow-left" size={20} color={colors.foreground} />
@@ -116,19 +120,15 @@ export default function CarDetailScreen() {
         contentContainerStyle={{ paddingBottom: botPad + 100 }}
         showsVerticalScrollIndicator={false}
       >
-        {/* Hero image placeholder */}
-        <View style={[styles.hero, { backgroundColor: colors.muted }]}>
-          <MaterialCommunityIcons name="car-side" size={100} color={colors.mutedForeground + "50"} />
-          <View style={[styles.dealLabelHero, { backgroundColor: dealColor + "22", borderColor: dealColor + "44" }]}>
-            <Text style={[styles.dealLabelHeroText, { color: dealColor }]}>{car.dealLabel}</Text>
-          </View>
-          {car.verified && (
-            <View style={[styles.verifiedHeroBadge, { backgroundColor: "#00CFFF22", borderColor: "#00CFFF44" }]}>
-              <MaterialCommunityIcons name="shield-check" size={12} color="#00CFFF" />
-              <Text style={[styles.verifiedHeroText, { color: "#00CFFF" }]}>Verified</Text>
-            </View>
-          )}
-        </View>
+        {/* ── Photo Gallery (replaces hero placeholder) ── */}
+        <PhotoGallery
+          carId={car.id}
+          photos={photos}
+          height={260}
+          isVerified={car.verified}
+          dealLabel={car.dealLabel}
+          dealLabelColor={dealColor}
+        />
 
         <View style={{ padding: 16, gap: 16 }}>
           {/* Title + Score */}
@@ -160,7 +160,7 @@ export default function CarDetailScreen() {
             </View>
           )}
 
-          {/* Key stats */}
+          {/* Key stats grid */}
           <View style={[styles.statsGrid, { backgroundColor: colors.card, borderColor: colors.border }]}>
             <StatBox icon="activity" label="Mileage" value={formatMileage(car.mileage)} colors={colors} />
             <StatBox icon="map-pin" label="Location" value={`${car.city}, ${car.state}`} colors={colors} />
@@ -170,7 +170,10 @@ export default function CarDetailScreen() {
             <StatBox icon="navigation" label="MPG Hwy" value={`${car.mpgHwy} mpg`} colors={colors} />
           </View>
 
-          {/* Details */}
+          {/* ── AI Photo Check ── */}
+          <AIPhotoCheck carId={car.id} photos={photos} />
+
+          {/* Vehicle Details */}
           <View style={[styles.detailsCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
             <Text style={[styles.cardTitle, { color: colors.foreground }]}>Vehicle Details</Text>
             <InfoRow label="Year" value={`${car.year}`} colors={colors} />
@@ -184,7 +187,7 @@ export default function CarDetailScreen() {
             <InfoRow label="Market Value" value={formatPrice(car.marketValue)} colors={colors} />
           </View>
 
-          {/* ── DEALER SECTION ── */}
+          {/* ── Dealer Section ── */}
           <View style={[styles.dealerCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
             {/* Dealer header */}
             <View style={styles.dealerHeader}>
@@ -237,33 +240,12 @@ export default function CarDetailScreen() {
 
             {/* One-click actions */}
             <View style={styles.actionGrid}>
-              <ActionButton
-                icon="phone"
-                label="Call Dealer"
-                onPress={openPhone}
-                colors={colors}
-                primary
-              />
+              <ActionButton icon="phone" label="Call Dealer" onPress={openPhone} colors={colors} primary />
               {car.dealerWebsite ? (
-                <ActionButton
-                  icon="globe"
-                  label="Visit Website"
-                  onPress={openWebsite}
-                  colors={colors}
-                />
+                <ActionButton icon="globe" label="Visit Website" onPress={openWebsite} colors={colors} />
               ) : null}
-              <ActionButton
-                icon="navigation"
-                label="Get Directions"
-                onPress={openDirections}
-                colors={colors}
-              />
-              <ActionButton
-                icon="external-link"
-                label="View Listing"
-                onPress={openListing}
-                colors={colors}
-              />
+              <ActionButton icon="navigation" label="Get Directions" onPress={openDirections} colors={colors} />
+              <ActionButton icon="external-link" label="View Listing" onPress={openListing} colors={colors} />
             </View>
 
             <View style={[styles.divider, { backgroundColor: colors.border }]} />
@@ -423,30 +405,6 @@ const styles = StyleSheet.create({
   },
   backBtn: { padding: 4 },
   headerAction: { width: 36, height: 36, borderRadius: 10, alignItems: "center", justifyContent: "center" },
-  hero: { height: 200, alignItems: "center", justifyContent: "center", position: "relative" },
-  dealLabelHero: {
-    position: "absolute",
-    top: 16,
-    left: 16,
-    paddingHorizontal: 14,
-    paddingVertical: 6,
-    borderRadius: 20,
-    borderWidth: 1,
-  },
-  dealLabelHeroText: { fontSize: 13, fontFamily: "Inter_700Bold" },
-  verifiedHeroBadge: {
-    position: "absolute",
-    top: 16,
-    right: 16,
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 4,
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    borderRadius: 20,
-    borderWidth: 1,
-  },
-  verifiedHeroText: { fontSize: 11, fontFamily: "Inter_700Bold" },
   titleRow: { flexDirection: "row", alignItems: "flex-start", justifyContent: "space-between" },
   carTitle: { fontSize: 22, fontFamily: "Inter_700Bold" },
   carTrim: { fontSize: 13, fontFamily: "Inter_400Regular", marginTop: 2 },
@@ -476,7 +434,6 @@ const styles = StyleSheet.create({
   infoLabel: { fontSize: 13, fontFamily: "Inter_400Regular" },
   infoValue: { fontSize: 13, fontFamily: "Inter_600SemiBold" },
 
-  /* Dealer card */
   dealerCard: { borderRadius: 14, borderWidth: 1, padding: 14, gap: 12 },
   dealerHeader: { flexDirection: "row", gap: 12, alignItems: "flex-start" },
   dealerIconBox: { width: 46, height: 46, borderRadius: 12, alignItems: "center", justifyContent: "center" },
@@ -488,7 +445,6 @@ const styles = StyleSheet.create({
   ratingRow: { flexDirection: "row", alignItems: "center", gap: 6 },
   ratingText: { fontSize: 11, fontFamily: "Inter_400Regular" },
 
-  /* Verified badges */
   badgesRow: { flexDirection: "row", flexWrap: "wrap", gap: 6 },
   verifiedBadge: {
     flexDirection: "row",
@@ -503,7 +459,6 @@ const styles = StyleSheet.create({
 
   divider: { height: 1, marginHorizontal: -14 },
 
-  /* Action grid */
   actionGrid: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
   actionGridBtn: {
     flex: 1,
@@ -519,7 +474,6 @@ const styles = StyleSheet.create({
   },
   actionGridLabel: { fontSize: 12, fontFamily: "Inter_600SemiBold" },
 
-  /* Hours */
   hoursToggle: { flexDirection: "row", alignItems: "center", gap: 8 },
   hoursToggleText: { fontSize: 14, fontFamily: "Inter_600SemiBold" },
   hoursGrid: { gap: 6, marginTop: 4 },
@@ -527,7 +481,6 @@ const styles = StyleSheet.create({
   hoursDay: { fontSize: 12, fontFamily: "Inter_400Regular" },
   hoursTime: { fontSize: 12, fontFamily: "Inter_500Medium" },
 
-  /* Reviews */
   reviewsHeader: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
   reviewsTitle: { fontSize: 14, fontFamily: "Inter_700Bold" },
   avgRatingBadge: { flexDirection: "row", alignItems: "center", gap: 3 },
@@ -541,7 +494,6 @@ const styles = StyleSheet.create({
   reviewDate: { fontSize: 10, fontFamily: "Inter_400Regular" },
   reviewText: { fontSize: 12, fontFamily: "Inter_400Regular", lineHeight: 18 },
 
-  /* Private banner */
   privateBanner: {
     flexDirection: "row",
     alignItems: "flex-start",
@@ -550,12 +502,33 @@ const styles = StyleSheet.create({
     borderRadius: 10,
     borderWidth: 1,
   },
-  privateText: { fontSize: 11, fontFamily: "Inter_400Regular", flex: 1, lineHeight: 16 },
+  privateText: { fontSize: 12, fontFamily: "Inter_400Regular", flex: 1, lineHeight: 18 },
 
-  /* Bottom action bar */
-  actionBar: { padding: 16, paddingTop: 12, borderTopWidth: 1, flexDirection: "row", gap: 10 },
-  callBtn: { flex: 0.35, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8, paddingVertical: 14, borderRadius: 14, borderWidth: 1 },
+  actionBar: {
+    flexDirection: "row",
+    gap: 10,
+    paddingHorizontal: 16,
+    paddingTop: 14,
+    borderTopWidth: 1,
+  },
+  callBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    paddingVertical: 14,
+    paddingHorizontal: 22,
+    borderRadius: 14,
+    borderWidth: 1,
+  },
   callText: { fontSize: 15, fontFamily: "Inter_700Bold" },
-  viewBtn: { flex: 0.65, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8, paddingVertical: 14, borderRadius: 14 },
+  viewBtn: {
+    flex: 1,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 6,
+    paddingVertical: 14,
+    borderRadius: 14,
+  },
   viewText: { fontSize: 15, fontFamily: "Inter_700Bold" },
 });
