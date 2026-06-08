@@ -1,0 +1,27 @@
+kind = "mobile"
+previewPath = "/"
+title = "DealRadar AI"
+version = "1.0.0"
+id = "artifacts/dealradar-ai"
+router = "expo-domain"
+
+[[integratedSkills]]
+name = "expo"
+version = "1.0.0"
+
+[[services]]
+ensurePreviewReachable = "/status"
+name = "expo"
+paths = [ "/" ]
+localPort = 20779
+
+[services.development]
+run = "pnpm --filter @workspace/dealradar-ai run dev"
+
+[services.production]
+build = [ "pnpm", "--filter", "@workspace/dealradar-ai", "run", "build" ]
+run = [ "pnpm", "--filter", "@workspace/dealradar-ai", "run", "serve" ]
+
+[services.env]
+PORT = "20779"
+BASE_PATH = "/"

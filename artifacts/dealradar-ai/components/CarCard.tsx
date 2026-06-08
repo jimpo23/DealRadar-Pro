@@ -1,0 +1,260 @@
+import { Feather, Ionicons, MaterialCommunityIcons } from "@expo/vector-icons";
+import * as Haptics from "expo-haptics";
+import { useRouter } from "expo-router";
+import React from "react";
+import {
+  Platform,
+  Pressable,
+  StyleSheet,
+  Text,
+  TouchableOpacity,
+  View,
+} from "react-native";
+import Animated, {
+  useAnimatedStyle,
+  useSharedValue,
+  withSpring,
+} from "react-native-reanimated";
+
+import {
+  Car,
+  formatMileage,
+  formatPrice,
+  getDealColor,
+  useCars,
+} from "@/context/CarContext";
+import { useColors } from "@/hooks/useColors";
+import DealScoreBadge from "./DealScoreBadge";
+
+interface Props {
+  car: Car;
+  compact?: boolean;
+}
+
+export default function CarCard({ car, compact = false }: Props) {
+  const colors = useColors();
+  const router = useRouter();
+  const { favorites, toggleFavorite, compareList, addToCompare } = useCars();
+  const isFav = favorites.includes(car.id);
+  const inCompare = compareList.includes(car.id);
+  const dealColor = getDealColor(car.dealLabel);
+
+  const scale = useSharedValue(1);
+  const animStyle = useAnimatedStyle(() => ({ transform: [{ scale: scale.value }] }));
+
+  function handlePress() {
+    scale.value = withSpring(0.97, {}, () => {
+      scale.value = withSpring(1);
+    });
+    router.push(`/car/${car.id}`);
+  }
+
+  function handleFav() {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    toggleFavorite(car.id);
+  }
+
+  function handleCompare() {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    addToCompare(car.id);
+  }
+
+  return (
+    <Animated.View style={animStyle}>
+      <Pressable
+        onPress={handlePress}
+        style={[
+          styles.card,
+          { backgroundColor: colors.card, borderColor: colors.border },
+        ]}
+      >
+        {/* Header row */}
+        <View style={styles.header}>
+          <View style={styles.headerLeft}>
+            {/* Deal label badge */}
+            <View style={[styles.labelBadge, { backgroundColor: dealColor + "22" }]}>
+              <Text style={[styles.labelText, { color: dealColor }]}>
+                {car.dealLabel}
+              </Text>
+            </View>
+            {car.crossCityDeal && (
+              <View style={[styles.crossCityBadge, { backgroundColor: colors.primary + "22" }]}>
+                <Feather name="trending-down" size={10} color={colors.primary} />
+                <Text style={[styles.crossCityText, { color: colors.primary }]}>
+                  {" "}Save ${car.crossCityDeal.savings.toLocaleString()} in {car.crossCityDeal.city}
+                </Text>
+              </View>
+            )}
+          </View>
+          <DealScoreBadge score={car.dealScore} size="sm" />
+        </View>
+
+        {/* Car thumbnail placeholder */}
+        <View style={[styles.imageContainer, { backgroundColor: colors.muted }]}>
+          <MaterialCommunityIcons
+            name="car-side"
+            size={compact ? 48 : 64}
+            color={colors.mutedForeground + "60"}
+          />
+          <View style={[styles.distancePill, { backgroundColor: colors.secondary }]}>
+            <Text style={[styles.distanceText, { color: colors.mutedForeground }]}>
+              {car.distance === 0 ? "Nearby" : `${car.distance} mi`}
+            </Text>
+          </View>
+        </View>
+
+        {/* Car info */}
+        <View style={styles.info}>
+          <View style={styles.infoTop}>
+            <View style={{ flex: 1 }}>
+              <Text style={[styles.carName, { color: colors.foreground }]} numberOfLines={1}>
+                {car.year} {car.make} {car.model}
+              </Text>
+              <Text style={[styles.trim, { color: colors.mutedForeground }]}>
+                {car.trim} · {car.color}
+              </Text>
+            </View>
+            <Text style={[styles.price, { color: colors.foreground }]}>
+              {formatPrice(car.price)}
+            </Text>
+          </View>
+
+          {/* Stats row */}
+          <View style={styles.statsRow}>
+            <StatChip icon="activity" label={formatMileage(car.mileage)} colors={colors} />
+            <StatChip icon="map-pin" label={`${car.city}, ${car.state}`} colors={colors} />
+            <StatChip
+              icon="shield"
+              label={car.titleStatus}
+              colors={colors}
+              positive={car.titleStatus === "Clean"}
+            />
+          </View>
+
+          {/* Dealer row */}
+          <View style={styles.dealerRow}>
+            <View style={{ flex: 1 }}>
+              <Text style={[styles.dealerName, { color: colors.mutedForeground }]} numberOfLines={1}>
+                {car.dealerName}
+                {car.dealerRating > 0 && (
+                  <Text style={{ color: "#F5C518" }}>  {car.dealerRating.toFixed(1)}</Text>
+                )}
+              </Text>
+              <Text style={[styles.daysListed, { color: colors.mutedForeground }]}>
+                Listed {car.daysListed}d ago · {car.sellerType}
+              </Text>
+            </View>
+
+            <View style={styles.actions}>
+              <TouchableOpacity onPress={handleCompare} style={styles.actionBtn}>
+                <MaterialCommunityIcons
+                  name={inCompare ? "compare" : "compare-horizontal"}
+                  size={18}
+                  color={inCompare ? colors.primary : colors.mutedForeground}
+                />
+              </TouchableOpacity>
+              <TouchableOpacity onPress={handleFav} style={styles.actionBtn}>
+                <Ionicons
+                  name={isFav ? "heart" : "heart-outline"}
+                  size={18}
+                  color={isFav ? "#FF3B5C" : colors.mutedForeground}
+                />
+              </TouchableOpacity>
+            </View>
+          </View>
+        </View>
+      </Pressable>
+    </Animated.View>
+  );
+}
+
+function StatChip({ icon, label, colors, positive }: {
+  icon: string;
+  label: string;
+  colors: ReturnType<typeof useColors>;
+  positive?: boolean;
+}) {
+  return (
+    <View style={[styles.statChip, { backgroundColor: colors.muted }]}>
+      <Feather
+        name={icon as never}
+        size={10}
+        color={positive === true ? "#00E676" : colors.mutedForeground}
+      />
+      <Text style={[styles.statLabel, { color: colors.mutedForeground }]} numberOfLines={1}>
+        {" "}{label}
+      </Text>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  card: {
+    borderRadius: 16,
+    borderWidth: 1,
+    marginBottom: 12,
+    overflow: "hidden",
+  },
+  header: {
+    flexDirection: "row",
+    alignItems: "flex-start",
+    justifyContent: "space-between",
+    paddingHorizontal: 14,
+    paddingTop: 12,
+    paddingBottom: 4,
+  },
+  headerLeft: { flex: 1, gap: 4, marginRight: 8 },
+  labelBadge: {
+    alignSelf: "flex-start",
+    paddingHorizontal: 10,
+    paddingVertical: 3,
+    borderRadius: 20,
+  },
+  labelText: { fontSize: 11, fontFamily: "Inter_700Bold" },
+  crossCityBadge: {
+    flexDirection: "row",
+    alignItems: "center",
+    alignSelf: "flex-start",
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+    borderRadius: 20,
+  },
+  crossCityText: { fontSize: 10, fontFamily: "Inter_500Medium" },
+  imageContainer: {
+    height: 100,
+    alignItems: "center",
+    justifyContent: "center",
+    marginHorizontal: 14,
+    borderRadius: 10,
+    marginBottom: 12,
+    position: "relative",
+  },
+  distancePill: {
+    position: "absolute",
+    bottom: 8,
+    right: 8,
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+    borderRadius: 20,
+  },
+  distanceText: { fontSize: 10, fontFamily: "Inter_500Medium" },
+  info: { paddingHorizontal: 14, paddingBottom: 14 },
+  infoTop: { flexDirection: "row", justifyContent: "space-between", alignItems: "flex-start", marginBottom: 8 },
+  carName: { fontSize: 16, fontFamily: "Inter_700Bold" },
+  trim: { fontSize: 12, fontFamily: "Inter_400Regular", marginTop: 1 },
+  price: { fontSize: 20, fontFamily: "Inter_700Bold", marginLeft: 8 },
+  statsRow: { flexDirection: "row", flexWrap: "wrap", gap: 6, marginBottom: 10 },
+  statChip: {
+    flexDirection: "row",
+    alignItems: "center",
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: 20,
+  },
+  statLabel: { fontSize: 11, fontFamily: "Inter_400Regular" },
+  dealerRow: { flexDirection: "row", alignItems: "center" },
+  dealerName: { fontSize: 12, fontFamily: "Inter_500Medium" },
+  daysListed: { fontSize: 11, fontFamily: "Inter_400Regular", marginTop: 1 },
+  actions: { flexDirection: "row", gap: 4 },
+  actionBtn: { padding: 8 },
+});

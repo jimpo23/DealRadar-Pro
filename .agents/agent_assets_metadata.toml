@@ -1,5 +1,10 @@
 uploads = []
-generated = []
+
+[[generated]]
+id = "H1knfL_6qv1kw1oCn4InS"
+uri = "file://artifacts/dealradar-ai/assets/images/icon.png"
+type = "image"
+title = "generated_image"
 
 [[outputs]]
 id = "hIqcKbmi9TcRobfjPpFbf"
