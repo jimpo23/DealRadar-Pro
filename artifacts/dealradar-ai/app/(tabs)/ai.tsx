@@ -22,6 +22,7 @@ import { useColors } from "@/hooks/useColors";
 import {
   ChatMessage,
   QUICK_PROMPTS,
+  THINKING_MESSAGES,
   generateResponse,
   parseQuery,
 } from "@/utils/aiChat";
@@ -129,7 +130,15 @@ const chatCardStyles = StyleSheet.create({
 
 // ─── Chat bubble ────────────────────────────────────────────────────────────
 
-function MessageBubble({ msg, colors }: { msg: ChatMessage; colors: any }) {
+function MessageBubble({
+  msg,
+  colors,
+  onSuggestion,
+}: {
+  msg: ChatMessage;
+  colors: any;
+  onSuggestion: (text: string) => void;
+}) {
   const isUser = msg.role === "user";
   return (
     <View style={[bubbleStyles.row, isUser && bubbleStyles.rowUser]}>
@@ -159,12 +168,18 @@ function MessageBubble({ msg, colors }: { msg: ChatMessage; colors: any }) {
             ))}
           </View>
         )}
-        {msg.suggestions && msg.suggestions.length > 0 && (
+        {!isUser && msg.suggestions && msg.suggestions.length > 0 && (
           <View style={bubbleStyles.suggestions}>
             {msg.suggestions.map((s, i) => (
-              <View key={i} style={[bubbleStyles.suggestionChip, { backgroundColor: colors.muted, borderColor: colors.border }]}>
-                <Text style={[bubbleStyles.suggestionText, { color: colors.mutedForeground }]}>{s}</Text>
-              </View>
+              <TouchableOpacity
+                key={i}
+                onPress={() => onSuggestion(s)}
+                style={[bubbleStyles.suggestionChip, { backgroundColor: colors.muted, borderColor: colors.primary + "40" }]}
+                activeOpacity={0.7}
+              >
+                <Feather name="zap" size={9} color={colors.primary} />
+                <Text style={[bubbleStyles.suggestionText, { color: colors.foreground }]}>{s}</Text>
+              </TouchableOpacity>
             ))}
           </View>
         )}
@@ -198,6 +213,7 @@ export default function AIScreen() {
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [input, setInput] = useState("");
   const [thinking, setThinking] = useState(false);
+  const [thinkingMsg, setThinkingMsg] = useState(THINKING_MESSAGES[0]);
   const scrollRef = useRef<ScrollView>(null);
 
   // Negotiate state
@@ -222,6 +238,17 @@ export default function AIScreen() {
     }
   }, []);
 
+  function clearChat() {
+    const welcome: ChatMessage = {
+      id: "welcome-" + Date.now(),
+      role: "assistant",
+      text: "Chat cleared! Ask me anything — car recommendations, deal explanations, cost comparisons, or help negotiating.",
+      suggestions: QUICK_PROMPTS.slice(0, 3),
+      timestamp: new Date(),
+    };
+    setMessages([welcome]);
+  }
+
   async function sendMessage(text: string) {
     if (!text.trim() || thinking) return;
 
@@ -234,29 +261,32 @@ export default function AIScreen() {
 
     setMessages((prev) => [...prev, userMsg]);
     setInput("");
+    setThinkingMsg(THINKING_MESSAGES[Math.floor(Math.random() * THINKING_MESSAGES.length)]);
     setThinking(true);
 
     setTimeout(() => {
       scrollRef.current?.scrollToEnd({ animated: true });
     }, 100);
 
-    // Simulate AI thinking (600–1500ms)
-    const delay = 600 + Math.random() * 900;
+    const delay = 700 + Math.random() * 800;
     await new Promise((r) => setTimeout(r, delay));
 
-    const parsed = parseQuery(text);
-    const result = generateResponse(parsed, allCars);
+    setMessages((prev) => {
+      const history = prev;
+      const parsed = parseQuery(text, history);
+      const result = generateResponse(parsed, allCars, history);
 
-    const aiMsg: ChatMessage = {
-      id: (Date.now() + 1).toString(),
-      role: "assistant",
-      text: result.text,
-      cars: result.cars,
-      suggestions: result.suggestions,
-      timestamp: new Date(),
-    };
+      const aiMsg: ChatMessage = {
+        id: (Date.now() + 1).toString(),
+        role: "assistant",
+        text: result.text,
+        cars: result.cars,
+        suggestions: result.suggestions,
+        timestamp: new Date(),
+      };
+      return [...prev, aiMsg];
+    });
 
-    setMessages((prev) => [...prev, aiMsg]);
     setThinking(false);
 
     setTimeout(() => {
@@ -281,6 +311,15 @@ export default function AIScreen() {
           <Text style={[styles.title, { color: colors.foreground }]}>
             AI <Text style={{ color: colors.primary }}>Assistant</Text>
           </Text>
+          {mode === "chat" && messages.length > 1 && (
+            <TouchableOpacity
+              onPress={clearChat}
+              style={[styles.clearBtn, { backgroundColor: colors.muted, borderColor: colors.border }]}
+            >
+              <Feather name="rotate-ccw" size={12} color={colors.mutedForeground} />
+              <Text style={[styles.clearBtnText, { color: colors.mutedForeground }]}>Clear</Text>
+            </TouchableOpacity>
+          )}
         </View>
         {/* Mode toggle */}
         <View style={[styles.modeRow, { backgroundColor: colors.muted }]}>
@@ -319,7 +358,12 @@ export default function AIScreen() {
             showsVerticalScrollIndicator={false}
           >
             {messages.map((msg) => (
-              <MessageBubble key={msg.id} msg={msg} colors={colors} />
+              <MessageBubble
+                key={msg.id}
+                msg={msg}
+                colors={colors}
+                onSuggestion={(s) => sendMessage(s)}
+              />
             ))}
 
             {thinking && (
@@ -329,7 +373,7 @@ export default function AIScreen() {
                 </View>
                 <View style={[styles.thinkingBubble, { backgroundColor: colors.card, borderColor: colors.border }]}>
                   <ActivityIndicator size="small" color={colors.primary} />
-                  <Text style={[styles.thinkingText, { color: colors.mutedForeground }]}>Analyzing listings...</Text>
+                  <Text style={[styles.thinkingText, { color: colors.mutedForeground }]}>{thinkingMsg}</Text>
                 </View>
               </View>
             )}
@@ -540,7 +584,9 @@ const styles = StyleSheet.create({
   container: { flex: 1 },
   header: { paddingHorizontal: 16, paddingBottom: 12, borderBottomWidth: 1 },
   titleRow: { flexDirection: "row", alignItems: "center", gap: 8, marginBottom: 10 },
-  title: { fontSize: 20, fontFamily: "Inter_700Bold" },
+  title: { fontSize: 20, fontFamily: "Inter_700Bold", flex: 1 },
+  clearBtn: { flexDirection: "row", alignItems: "center", gap: 4, paddingHorizontal: 10, paddingVertical: 5, borderRadius: 20, borderWidth: 1 },
+  clearBtnText: { fontSize: 11, fontFamily: "Inter_500Medium" },
   modeRow: { flexDirection: "row", borderRadius: 12, padding: 3, gap: 2 },
   modeTab: { flex: 1, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 6, paddingVertical: 8, borderRadius: 10 },
   modeText: { fontSize: 13, fontFamily: "Inter_600SemiBold" },
