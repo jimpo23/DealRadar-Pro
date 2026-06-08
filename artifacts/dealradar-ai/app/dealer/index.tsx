@@ -14,11 +14,11 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useColors } from "@/hooks/useColors";
 
 const LEAD_TYPES = [
-  { icon: "phone", label: "Phone Call", desc: "Customer calls your dealership directly from the app", price: "$12" },
-  { icon: "message-square", label: "Message / Inquiry", desc: "Customer sends a message about a vehicle", price: "$8" },
-  { icon: "dollar-sign", label: "Financing Request", desc: "Customer requests financing options for a vehicle", price: "$18" },
-  { icon: "calendar", label: "Test Drive Booking", desc: "Customer books a test drive at your dealership", price: "$15" },
-  { icon: "external-link", label: "Website Click", desc: "Customer visits your dealership website from a listing", price: "$4" },
+  { icon: "phone", label: "Phone Call", desc: "Customer calls your dealership directly from the app", price: "$10" },
+  { icon: "message-square", label: "Direct Message", desc: "Customer sends a message about a vehicle", price: "$10" },
+  { icon: "dollar-sign", label: "Financing Request", desc: "Customer requests financing options for a vehicle", price: "$10" },
+  { icon: "calendar", label: "Test Drive Booking", desc: "Customer books a test drive at your dealership", price: "$10" },
+  { icon: "external-link", label: "Website Click", desc: "Customer visits your dealership website from a listing", price: "$10" },
 ];
 
 const HOW_IT_WORKS = [
@@ -148,11 +148,25 @@ export default function DealerLandingScreen() {
 
           {/* Pay-per-lead pricing */}
           <View>
-            <Text style={[styles.sectionTitle, { color: colors.foreground }]}>Pay-Per-Lead Pricing</Text>
+            <Text style={[styles.sectionTitle, { color: colors.foreground }]}>Simple, Flat Pricing</Text>
             <Text style={[styles.sectionSub, { color: colors.mutedForeground }]}>
-              You only pay when a customer takes a real action on your listing. Zero cost during the 30-day trial.
+              One rate. No tiers. No contracts. You only pay when a real buyer takes action.
             </Text>
-            <View style={[styles.pricingCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
+
+            {/* Big flat rate callout */}
+            <View style={[styles.flatRateCallout, { backgroundColor: colors.card, borderColor: colors.border }]}>
+              <View style={[styles.flatRateAmountBox, { backgroundColor: colors.primary + "15", borderColor: colors.primary + "30" }]}>
+                <Text style={[styles.flatRateBig, { color: colors.primary }]}>$10</Text>
+                <Text style={[styles.flatRatePerLead, { color: colors.primary }]}>per verified lead</Text>
+              </View>
+              <Text style={[styles.flatRateDesc, { color: colors.mutedForeground }]}>
+                Every lead type costs the same flat rate — whether it's a call, message, financing request, test drive booking, or website click.
+              </Text>
+            </View>
+
+            {/* What counts as a verified lead */}
+            <View style={[styles.pricingCard, { backgroundColor: colors.card, borderColor: colors.border, marginTop: 10 }]}>
+              <Text style={[styles.verifiedLeadTitle, { color: colors.foreground }]}>What counts as a verified lead?</Text>
               {LEAD_TYPES.map((lt, i) => (
                 <View
                   key={lt.label}
@@ -170,7 +184,7 @@ export default function DealerLandingScreen() {
                     <Text style={[styles.leadDesc, { color: colors.mutedForeground }]}>{lt.desc}</Text>
                   </View>
                   <View style={[styles.priceBadge, { backgroundColor: colors.primary + "15", borderColor: colors.primary + "30" }]}>
-                    <Text style={[styles.priceText, { color: colors.primary }]}>{lt.price}</Text>
+                    <Text style={[styles.priceText, { color: colors.primary }]}>$10</Text>
                   </View>
                 </View>
               ))}
@@ -319,4 +333,11 @@ const styles = StyleSheet.create({
   bottomCta: { borderRadius: 16, borderWidth: 1, padding: 20, alignItems: "center", gap: 10 },
   bottomCtaTitle: { fontSize: 18, fontFamily: "Inter_700Bold", textAlign: "center" },
   bottomCtaBody: { fontSize: 13, fontFamily: "Inter_400Regular", textAlign: "center", lineHeight: 19 },
+
+  flatRateCallout: { borderRadius: 14, borderWidth: 1, padding: 16, alignItems: "center", gap: 12, marginBottom: 0 },
+  flatRateAmountBox: { paddingHorizontal: 28, paddingVertical: 12, borderRadius: 14, borderWidth: 1, alignItems: "center" },
+  flatRateBig: { fontSize: 40, fontFamily: "Inter_700Bold" },
+  flatRatePerLead: { fontSize: 13, fontFamily: "Inter_600SemiBold", marginTop: -4 },
+  flatRateDesc: { fontSize: 13, fontFamily: "Inter_400Regular", lineHeight: 19, textAlign: "center" },
+  verifiedLeadTitle: { fontSize: 13, fontFamily: "Inter_700Bold", padding: 14, paddingBottom: 0 },
 });
