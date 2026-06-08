@@ -15,6 +15,7 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import CarCard from "@/components/CarCard";
+import DealerCoverage from "@/components/DealerCoverage";
 import FilterSheet from "@/components/FilterSheet";
 import { Filters, VehicleCategory, formatPrice, getDealColor, useCars } from "@/context/CarContext";
 import { useColors } from "@/hooks/useColors";
@@ -169,19 +170,6 @@ export default function SearchScreen() {
         </View>
       </View>
 
-      {/* Cross-city alert */}
-      {crossCityAlerts.length > 0 && (
-        <View style={[styles.alertBanner, { backgroundColor: colors.primary + "15", borderColor: colors.primary + "30" }]}>
-          <MaterialCommunityIcons name="radar" size={14} color={colors.primary} />
-          <Text style={[styles.alertText, { color: colors.primary }]} numberOfLines={1}>
-            {" "}
-            {crossCityAlerts[0].year} {crossCityAlerts[0].model} is{" "}
-            {formatPrice(crossCityAlerts[0].crossCityDeal!.savings)} cheaper in{" "}
-            {crossCityAlerts[0].crossCityDeal!.city}
-          </Text>
-        </View>
-      )}
-
       <FlatList
         data={filteredCars}
         keyExtractor={(c) => c.id}
@@ -191,6 +179,21 @@ export default function SearchScreen() {
           { paddingBottom: botPad + 100 },
         ]}
         showsVerticalScrollIndicator={false}
+        ListHeaderComponent={
+          <View style={{ gap: 0 }}>
+            {crossCityAlerts.length > 0 && (
+              <View style={[styles.alertBannerInline, { backgroundColor: colors.primary + "15", borderColor: colors.primary + "30" }]}>
+                <MaterialCommunityIcons name="radar" size={14} color={colors.primary} />
+                <Text style={[styles.alertText, { color: colors.primary }]} numberOfLines={1}>
+                  {" "}{crossCityAlerts[0].year} {crossCityAlerts[0].model} is{" "}
+                  {formatPrice(crossCityAlerts[0].crossCityDeal!.savings)} cheaper in{" "}
+                  {crossCityAlerts[0].crossCityDeal!.city}
+                </Text>
+              </View>
+            )}
+            <DealerCoverage city={currentCity} />
+          </View>
+        }
         ListEmptyComponent={
           <View style={styles.emptyState}>
             <MaterialCommunityIcons name="car-off" size={48} color={colors.mutedForeground} />
@@ -279,12 +282,14 @@ const styles = StyleSheet.create({
   resultCount: { fontSize: 12, fontFamily: "Inter_400Regular" },
   sortBtn: { flexDirection: "row", alignItems: "center" },
   sortText: { fontSize: 12, fontFamily: "Inter_600SemiBold" },
-  alertBanner: {
+  alertBannerInline: {
     flexDirection: "row",
     alignItems: "center",
-    paddingHorizontal: 16,
+    paddingHorizontal: 12,
     paddingVertical: 8,
-    borderBottomWidth: 1,
+    borderRadius: 10,
+    borderWidth: 1,
+    marginBottom: 8,
   },
   alertText: { fontSize: 12, fontFamily: "Inter_500Medium", flex: 1 },
   list: { paddingHorizontal: 16, paddingTop: 12 },

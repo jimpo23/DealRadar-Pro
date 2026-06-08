@@ -19,6 +19,7 @@ import PhotoGallery from "@/components/PhotoGallery";
 import { formatMileage, formatPrice, getDealColor, getScoreColor, useCars } from "@/context/CarContext";
 import { useColors } from "@/hooks/useColors";
 import { getPhotosForCar } from "@/utils/carPhotos";
+import { getSpecsForCar } from "@/utils/carSpecs";
 
 function InfoRow({ label, value, accent, colors }: { label: string; value: string; accent?: boolean; colors: any }) {
   return (
@@ -68,6 +69,7 @@ export default function CarDetailScreen() {
 
   const dealColor = getDealColor(car.dealLabel);
   const photos = getPhotosForCar(car.id);
+  const specs = getSpecsForCar(car.id);
 
   function openPhone() {
     Linking.openURL(`tel:${car.dealerPhone}`);
@@ -173,6 +175,46 @@ export default function CarDetailScreen() {
           {/* ── AI Photo Check ── */}
           <AIPhotoCheck carId={car.id} photos={photos} />
 
+          {/* ── Performance & Specs ── */}
+          {specs && (
+            <View style={[styles.detailsCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
+              <View style={styles.cardTitleRow}>
+                <Feather name="zap" size={14} color={colors.primary} />
+                <Text style={[styles.cardTitle, { color: colors.foreground }]}>Performance & Specs</Text>
+              </View>
+
+              {/* HP + Torque highlight */}
+              <View style={[styles.perfHighlight, { backgroundColor: colors.muted, borderColor: colors.border }]}>
+                <View style={styles.perfStat}>
+                  <Text style={[styles.perfStatValue, { color: colors.primary }]}>{specs.horsepower}</Text>
+                  <Text style={[styles.perfStatLabel, { color: colors.mutedForeground }]}>Horsepower</Text>
+                </View>
+                <View style={[styles.perfDivider, { backgroundColor: colors.border }]} />
+                <View style={styles.perfStat}>
+                  <Text style={[styles.perfStatValue, { color: colors.primary }]}>{specs.torque}</Text>
+                  <Text style={[styles.perfStatLabel, { color: colors.mutedForeground }]}>lb-ft Torque</Text>
+                </View>
+                <View style={[styles.perfDivider, { backgroundColor: colors.border }]} />
+                <View style={styles.perfStat}>
+                  <Text style={[styles.perfStatValue, { color: colors.primary }]}>
+                    {specs.cylinders === 0 ? "0" : specs.cylinders}
+                  </Text>
+                  <Text style={[styles.perfStatLabel, { color: colors.mutedForeground }]}>
+                    {specs.fuelType === "Electric" ? "Motors" : "Cylinders"}
+                  </Text>
+                </View>
+              </View>
+
+              <InfoRow label="Engine" value={specs.engine} colors={colors} />
+              <InfoRow label="Displacement" value={specs.displacement === "N/A" ? "Electric" : specs.displacement} colors={colors} />
+              <InfoRow label="Transmission" value={specs.transmission} colors={colors} />
+              <InfoRow label="Drivetrain" value={specs.drivetrain} colors={colors} />
+              <InfoRow label="Fuel Type" value={specs.fuelType} colors={colors} />
+              <InfoRow label="MPG City" value={`${car.mpgCity} mpg`} colors={colors} />
+              <InfoRow label="MPG Highway" value={`${car.mpgHwy} mpg`} colors={colors} />
+            </View>
+          )}
+
           {/* Vehicle Details */}
           <View style={[styles.detailsCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
             <Text style={[styles.cardTitle, { color: colors.foreground }]}>Vehicle Details</Text>
@@ -180,12 +222,41 @@ export default function CarDetailScreen() {
             <InfoRow label="Make" value={car.make} colors={colors} />
             <InfoRow label="Model" value={car.model} colors={colors} />
             <InfoRow label="Trim" value={car.trim} colors={colors} />
-            <InfoRow label="Color" value={car.color} colors={colors} />
+            <InfoRow label="Exterior Color" value={car.color} colors={colors} />
+            {specs && <InfoRow label="Interior Color" value={specs.interiorColor} colors={colors} />}
             <InfoRow label="Title Status" value={car.titleStatus} accent={car.titleStatus === "Clean"} colors={colors} />
             <InfoRow label="Accidents" value={car.accidents === 0 ? "None reported" : `${car.accidents} reported`} accent={car.accidents === 0} colors={colors} />
             <InfoRow label="Seller Type" value={car.sellerType} colors={colors} />
             <InfoRow label="Market Value" value={formatPrice(car.marketValue)} colors={colors} />
+            {specs && <InfoRow label="Dealer Network" value={specs.dealerNetwork} colors={colors} />}
+            {specs && (
+              <View style={[styles.vinRow, { borderTopColor: colors.border }]}>
+                <Text style={[styles.vinLabel, { color: colors.mutedForeground }]}>VIN</Text>
+                <Text style={[styles.vinValue, { color: colors.foreground }]}>{specs.vin}</Text>
+              </View>
+            )}
           </View>
+
+          {/* ── Features & Options ── */}
+          {specs && specs.features.length > 0 && (
+            <View style={[styles.detailsCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
+              <View style={styles.cardTitleRow}>
+                <Feather name="list" size={14} color={colors.primary} />
+                <Text style={[styles.cardTitle, { color: colors.foreground }]}>Features & Options</Text>
+                <View style={[styles.featureCountBadge, { backgroundColor: colors.primary + "18" }]}>
+                  <Text style={[styles.featureCountText, { color: colors.primary }]}>{specs.features.length}</Text>
+                </View>
+              </View>
+              <View style={styles.featuresGrid}>
+                {specs.features.map((f, i) => (
+                  <View key={i} style={[styles.featureChip, { backgroundColor: colors.muted, borderColor: colors.border }]}>
+                    <Feather name="check" size={10} color="#00E676" />
+                    <Text style={[styles.featureChipText, { color: colors.foreground }]}>{f}</Text>
+                  </View>
+                ))}
+              </View>
+            </View>
+          )}
 
           {/* ── Dealer Section ── */}
           <View style={[styles.dealerCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
@@ -429,7 +500,21 @@ const styles = StyleSheet.create({
   statLabel: { fontSize: 10, fontFamily: "Inter_400Regular" },
   statValue: { fontSize: 12, fontFamily: "Inter_600SemiBold" },
   detailsCard: { borderRadius: 14, borderWidth: 1, overflow: "hidden" },
-  cardTitle: { fontSize: 15, fontFamily: "Inter_700Bold", padding: 14, paddingBottom: 10 },
+  cardTitleRow: { flexDirection: "row", alignItems: "center", gap: 6, padding: 14, paddingBottom: 10 },
+  cardTitle: { fontSize: 15, fontFamily: "Inter_700Bold" },
+  featureCountBadge: { paddingHorizontal: 7, paddingVertical: 2, borderRadius: 10, marginLeft: 4 },
+  featureCountText: { fontSize: 10, fontFamily: "Inter_700Bold" },
+  perfHighlight: { flexDirection: "row", marginHorizontal: 14, marginBottom: 4, borderRadius: 10, borderWidth: 1, overflow: "hidden" },
+  perfStat: { flex: 1, alignItems: "center", paddingVertical: 12 },
+  perfStatValue: { fontSize: 22, fontFamily: "Inter_700Bold" },
+  perfStatLabel: { fontSize: 9, fontFamily: "Inter_400Regular", marginTop: 2 },
+  perfDivider: { width: 1 },
+  vinRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "flex-start", paddingHorizontal: 14, paddingVertical: 10, borderTopWidth: 1 },
+  vinLabel: { fontSize: 13, fontFamily: "Inter_400Regular" },
+  vinValue: { fontSize: 11, fontFamily: "Inter_600SemiBold", letterSpacing: 0.5, maxWidth: "65%", textAlign: "right" },
+  featuresGrid: { flexDirection: "row", flexWrap: "wrap", gap: 6, padding: 14, paddingTop: 4 },
+  featureChip: { flexDirection: "row", alignItems: "center", gap: 5, paddingHorizontal: 9, paddingVertical: 5, borderRadius: 20, borderWidth: 1 },
+  featureChipText: { fontSize: 11, fontFamily: "Inter_400Regular" },
   infoRow: { flexDirection: "row", justifyContent: "space-between", paddingHorizontal: 14, paddingVertical: 10, borderBottomWidth: 1 },
   infoLabel: { fontSize: 13, fontFamily: "Inter_400Regular" },
   infoValue: { fontSize: 13, fontFamily: "Inter_600SemiBold" },
